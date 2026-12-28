@@ -1,0 +1,31 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class AudioApiV46 {
+  final String baseUrl;
+  AudioApiV46({this.baseUrl='http://localhost:8091'});
+
+  Future<Map<String,dynamic>> upload({String? path, List<int>? bytes, String filename='audio.wav'}) async {
+    final req=http.MultipartRequest('POST',Uri.parse('$baseUrl/upload'));
+    if(bytes!=null) req.files.add(http.MultipartFile.fromBytes('file',bytes,filename:filename));
+    else if(path!=null&&path.isNotEmpty) req.files.add(await http.MultipartFile.fromPath('file',path,filename:filename));
+    else throw Exception('No audio data');
+    final r=await req.send(); final body=await r.stream.bytesToString();
+    if(r.statusCode>=300) throw Exception(body); return jsonDecode(body);
+  }
+
+  Future<List<double>> waveform(String sourcePath,{int samples=240}) async {
+    final r=await http.post(Uri.parse('$baseUrl/waveform'),headers:{'Content-Type':'application/json'},body:jsonEncode({'sourcePath':sourcePath,'samples':samples}));
+    if(r.statusCode>=300) throw Exception(r.body);
+    final d=jsonDecode(r.body); return (d['peaks'] as List).map((e)=>(e as num).toDouble()).toList();
+  }
+
+  Future<Map<String,dynamic>> analyze(String sourcePath) async { final r=await http.post(Uri.parse('$baseUrl/analyze'),headers:{'Content-Type':'application/json'},body:jsonEncode({'sourcePath':sourcePath})); if(r.statusCode>=300)throw Exception(r.body); return jsonDecode(r.body);}
+  Future<Map<String,dynamic>> mixdown({required List<Map<String,dynamic>> tracks,required String format,required double masterGain,required double masterLimiter,required double targetLufs}) async {
+    final r=await http.post(Uri.parse('$baseUrl/mixdown'),headers:{'Content-Type':'application/json'},body:jsonEncode({'tracks':tracks,'format':format,'masterGain':masterGain,'masterLimiter':masterLimiter,'targetLufs':targetLufs}));
+    if(r.statusCode>=300) throw Exception(r.body); return jsonDecode(r.body);
+  }
+  Future<Map<String,dynamic>> job(String id) async {final r=await http.get(Uri.parse('$baseUrl/jobs/$id'));if(r.statusCode>=300)throw Exception(r.body);return jsonDecode(r.body);}
+  Future<void> cancel(String id) async {final r=await http.delete(Uri.parse('$baseUrl/jobs/$id'));if(r.statusCode>=300)throw Exception(r.body);}
+  String resolve(String value)=>value.startsWith('http')?value:'$baseUrl${value.startsWith('/')?'':'/'}$value';
+}

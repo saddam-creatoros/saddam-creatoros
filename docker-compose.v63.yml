@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: creatoros
+      POSTGRES_USER: creatoros
+      POSTGRES_PASSWORD: creatoros_dev_password
+    ports: ["5432:5432"]
+    volumes: [creatoros_pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U creatoros -d creatoros"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: postgres:17-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: creatoros_dev_password
+    volumes:
+      - ./render-service/schema-v63.sql:/schema.sql:ro
+    entrypoint: ["sh", "-c"]
+    command: ["psql -h postgres -U creatoros -d creatoros -f /schema.sql"]
+    restart: "no"
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: creatoros
+      MINIO_ROOT_PASSWORD: creatoros_dev_secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [creatoros_minio:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    volumes:
+      - ./render-service/minio-cors.json:/cors.json:ro
+    command:
+      - >-
+        mc alias set local http://minio:9000 creatoros creatoros_dev_secret &&
+        mc mb --ignore-existing local/creatoros &&
+        mc anonymous set none local/creatoros &&
+        mc cors set local/creatoros /cors.json
+    restart: "no"
+
+  api:
+    build:
+      context: ./render-service
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    env_file:
+      - ./render-service/.env.v63.docker
+    ports: ["8096:8096"]
+    restart: unless-stopped
+
+volumes:
+  creatoros_pg:
+  creatoros_minio:

@@ -1,0 +1,297 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
+import '../models/editor_state.dart';
+import '../services/render_api.dart';
+import '../services/project_io.dart';
+import '../services/media_controller.dart';
+import '../services/project_validator.dart';
+import '../widgets/pro_timeline.dart';
+
+class VideoStudioV32 extends StatefulWidget {
+  const VideoStudioV32({super.key});
+  @override State<VideoStudioV32> createState() => _VideoStudioV32State();
+}
+
+class _VideoStudioV32State extends State<VideoStudioV32> {
+  final e = EditorState();
+  final api = RenderApi();
+  final Map<String,String> localFiles = {};
+  final Map<String,List<int>> webFiles = {};
+  String? activeRenderId;
+  double renderProgress = 0;
+  Timer? autosaveTimer;
+  VideoPlayerController? controller;
+  Timer? poll;
+  Timer? sync;
+  String status = 'Ready';
+  String? output;
+  bool dirty = false;
+  String resolution = '1080p';
+  String fps = '30';
+  String quality = 'High';
+  bool showSafe = false;
+  String format = 'MP4';
+  String projectName = 'Untitled Project';
+  String exportName = 'CreatorOS_Export';
+  final List<String> exportHistory = [];
+  DateTime? renderStartedAt;
+  String? lastExportPath;
+  String _safeName(String value, {String fallback='CreatorOS_Export'}) {
+    final cleaned = value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9 _-]+'), '_').replaceAll(RegExp(r'\s+'), ' ');
+    return cleaned.isEmpty ? fallback : cleaned;
+  }
+
+  Future<void> configureExportName() async {
+    final c = TextEditingController(text: exportName);
+    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Export file name'),
+      content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(labelText: 'File name', hintText: 'My_Video')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Use name'))],
+    ));
+    c.dispose();
+    if (value != null && value.trim().isNotEmpty && mounted) setState(() => exportName = _safeName(value));
+  }
+
+  Future<void> saveProject() async {
+    try {
+      final ok = await ProjectIO.saveToFile(e, resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName);
+      if (mounted) setState(() { status = ok ? 'Project saved' : 'Save cancelled'; if(ok) dirty=false; });
+    } catch (x) { if (mounted) setState(() => status = 'Save failed: $x'); }
+  }
+
+  Future<void> openProject() async {
+    try {
+      final raw = await ProjectIO.openFromFile();
+      if (raw == null) return;
+      final j = ProjectIO.inspect(raw);
+      e.loadProjectJson(raw);
+      final pr = (j['project'] as Map?)?.cast<String,dynamic>();
+      final ex = (j['export'] as Map?)?.cast<String,dynamic>();
+      if (ex != null) {
+        setState(() {
+          projectName = pr?['name']?.toString() ?? projectName;
+          exportName = ex['name']?.toString() ?? exportName;
+          resolution = ex['resolution']?.toString() ?? resolution;
+          fps = '${ex['fps'] ?? fps}';
+          quality = ex['quality']?.toString() ?? quality;
+          format = ex['format']?.toString().toUpperCase() ?? format;
+        });
+      }
+      if (mounted) setState(() { status = 'Project opened'; dirty=false; });
+    } catch (x) { if (mounted) setState(() => status = 'Open failed: $x'); }
+  }
+
+  Future<void> restoreAutosave() async {
+    try {
+      final raw = await ProjectIO.restoreAutosave();
+      if (raw == null) { if (mounted) _snack('No recovery project found'); return; }
+      e.loadProjectJson(raw);
+      if (mounted) setState(() { status = 'Recovered autosave'; dirty=false; });
+    } catch (x) { if (mounted) setState(() => status = 'Recovery failed: $x'); }
+  }
+
+  @override void dispose(){ poll?.cancel(); sync?.cancel(); autosaveTimer?.cancel(); controller?.dispose(); e.dispose(); super.dispose(); }
+
+  @override void initState(){
+    super.initState();
+    autosaveTimer=Timer.periodic(const Duration(seconds:8), (_) async {
+      try { await ProjectIO.autosave(e, resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName); if(mounted) setState(()=>dirty=false); } catch (_) {}
+    });
+  }
+
+  Future<void> importVideo() async {
+    final r = await FilePicker.platform.pickFiles(type: FileType.video, withData: true);
+    if (r == null || r.files.isEmpty) return;
+    final f = r.files.single;
+    setState(()=>status='Preparing ${f.name}…');
+    try {
+      final c = await createLocalVideoController(path: f.path, bytes: f.bytes);
+      final id=DateTime.now().microsecondsSinceEpoch.toString();
+      final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(f.bytes!, f.name);
+      final clip=EditorClip(id:id,name:f.name,kind:TrackKind.video,sourceDuration:c.value.duration,sourcePath:remote);
+      e.addClip(clip,'v1');
+      if (f.path != null) localFiles[id]=f.path!; else webFiles[id]=f.bytes!;
+      await controller?.dispose();
+      controller=c;
+      sync?.cancel();
+      sync=Timer.periodic(const Duration(milliseconds:200),(_){
+        if(!mounted || controller==null) return;
+        final p=controller!.value.position;
+        if(controller!.value.isPlaying) e.setPlayhead(p);
+      });
+      setState(()=>{status='Imported ${f.name}'; dirty=true;});
+    } catch(x){ setState(()=>status='Import failed: $x'); }
+  }
+
+  Future<void> importAudio() async {
+    final r = await FilePicker.platform.pickFiles(type: FileType.audio,withData:true);
+    if (r == null || r.files.isEmpty) return;
+    final f=r.files.single; setState(()=>status='Uploading audio…');
+    try{
+      final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(f.bytes!, f.name);
+      final id=DateTime.now().microsecondsSinceEpoch.toString();
+      final c=EditorClip(id:id,name:f.name,kind:TrackKind.audio,sourceDuration:const Duration(minutes:10),sourcePath:remote);
+      e.addClip(c,'a1'); setState(()=>status='Audio added');
+    }catch(x){setState(()=>status='Audio import failed: $x');}
+  }
+
+  Future<void> render() async {
+    final local=ProjectValidator.validate(e,resolution:resolution,fps:int.parse(fps),quality:quality);
+    if(!local.isValid){setState(()=>status='Export blocked: ${local.errors.first}');return;}
+    setState(()=>status='Checking project…');
+    try{
+      final project=e.saveProjectJson(resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName);
+      final check=await api.preflight(project);
+      if(check['ok']!=true){final errors=(check['errors'] as List? ?? const []).join(' • ');setState(()=>status='Export blocked: $errors');return;}
+      setState(()=>status='Submitting $resolution • ${fps}fps • $quality…');
+      final id=await api.render(project);
+      renderStartedAt=DateTime.now();
+      activeRenderId=id; renderProgress=0; poll?.cancel();
+      poll=Timer.periodic(const Duration(seconds:1),(t)async{
+        try{final j=await api.job(id);
+          final p=(j['progress'] as num?)?.toDouble() ?? 0;
+          if(mounted)setState(()=>{status='${j['status']} • ${(p*100).toStringAsFixed(0)}%', renderProgress=p});
+          if(j['status']=='done'){output='${api.baseUrl}${j['output']}'; renderStartedAt=null;t.cancel();activeRenderId=null;renderProgress=1;if(mounted)setState(()=>status='Render complete • Ready to download');}
+          if(j['status']=='error' || j['status']=='cancelled'){t.cancel();activeRenderId=null;renderStartedAt=null;if(mounted)setState(()=>status='Render ${j['status']}');}
+        }catch(x){}
+      });
+    }catch(x){setState(()=>status='Render failed: $x');}
+  }
+
+  Future<void> cancelRender() async {
+    final id=activeRenderId; if(id==null)return;
+    try { await api.cancel(id); poll?.cancel(); activeRenderId=null; if(mounted)setState(()=>status='Render cancelled'); }
+    catch(x){ if(mounted)setState(()=>status='Cancel failed: $x'); }
+  }
+
+  Future<void> downloadExport() async {
+    final url = output;
+    if (url == null) {
+      _snack('Export a video first');
+      return;
+    }
+    try {
+      setState(() => status = 'Preparing download…');
+      final bytes = await api.downloadOutput(url);
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save CreatorOS export',
+        fileName: '${_safeName(exportName)}_$stamp.mp4',
+        bytes: Uint8List.fromList(bytes),
+        type: FileType.custom,
+        allowedExtensions: ['mp4'],
+      );
+      if (!mounted) return;
+      setState(() => status = saved == null ? 'Download cancelled' : 'Saved export successfully');
+      if (saved != null) { lastExportPath=saved; exportHistory.insert(0, saved); if(exportHistory.length>10) exportHistory.removeLast(); _snack('Saved to: $saved'); }
+    } catch (x) {
+      if (mounted) setState(() => status = 'Download failed: $x');
+    }
+  }
+
+  Future<void> showExportHistory() async {
+    await showDialog<void>(context: context, builder: (ctx)=>AlertDialog(title:const Text('Export History'),content:SizedBox(width:620,height:360,child:exportHistory.isEmpty?const Center(child:Text('No exports saved in this session.')):ListView.builder(itemCount:exportHistory.length,itemBuilder:(_,i)=>ListTile(leading:const Icon(Icons.movie_outlined),title:Text(exportHistory[i].split(RegExp(r'[/\\]')).last),subtitle:Text(exportHistory[i],maxLines:2,overflow:TextOverflow.ellipsis)))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
+  }
+
+  Future<void> configureProjectName() async {
+    final c = TextEditingController(text: projectName);
+    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Project name'),
+      content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(labelText: 'Project name')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Save'))],
+    ));
+    c.dispose();
+    if (value != null && value.trim().isNotEmpty && mounted) setState(() { projectName = _safeName(value, fallback:'Untitled Project'); dirty=true; });
+  }
+
+  void togglePlay(){final c=controller;if(c==null)return;if(c.value.isPlaying){c.pause();}else{c.play();}setState((){});}
+  void seekRelative(int seconds){final c=controller;if(c==null)return;final p=c.value.position+Duration(seconds:seconds);final d=c.value.duration;final cl=p<Duration.zero?Duration.zero:(p>d?d:p);c.seekTo(cl);e.setPlayhead(cl);}
+  void seekFrame(int direction){final c=controller;if(c==null)return;final frame=Duration(microseconds:(1000000/int.parse(fps)).round());final p=c.value.position+Duration(microseconds:frame.inMicroseconds*direction);final d=c.value.duration;final cl=p<Duration.zero?Duration.zero:(p>d?d:p);c.pause();c.seekTo(cl);e.setPlayhead(cl);setState((){});}
+  void addCaption(){final id=DateTime.now().microsecondsSinceEpoch.toString();e.addClip(EditorClip(id:id,name:'Caption',kind:TrackKind.text,sourceDuration:const Duration(seconds:5),start:e.playhead,text:'Your caption',fontSize:52),'t1'); setState(()=>dirty=true);}
+
+  void _command(String key){
+    switch(key){
+      case 'play': togglePlay(); break;
+      case 'split': e.splitSelected(); setState(()=>dirty=true); break;
+      case 'delete': e.deleteSelected(); setState(()=>dirty=true); break;
+      case 'undo': e.undo(); setState(()=>dirty=true); break;
+      case 'redo': e.redo(); setState(()=>dirty=true); break;
+      case 'left': seekRelative(-1); break;
+      case 'right': seekRelative(1); break;
+      case 'frameLeft': seekFrame(-1); break;
+      case 'frameRight': seekFrame(1); break;
+    }
+  }
+
+  @override Widget build(BuildContext context)=>Shortcuts(
+    shortcuts: const <ShortcutActivator,Intent>{
+      SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.keyS): _CreatorCommandIntent('split'),
+      SingleActivator(LogicalKeyboardKey.delete): _CreatorCommandIntent('delete'),
+      SingleActivator(LogicalKeyboardKey.backspace): _CreatorCommandIntent('delete'),
+      SingleActivator(LogicalKeyboardKey.keyZ, control:true): _CreatorCommandIntent('undo'),
+      SingleActivator(LogicalKeyboardKey.keyZ, meta:true): _CreatorCommandIntent('undo'),
+      SingleActivator(LogicalKeyboardKey.keyZ, control:true, shift:true): _CreatorCommandIntent('redo'),
+      SingleActivator(LogicalKeyboardKey.keyZ, meta:true, shift:true): _CreatorCommandIntent('redo'),
+      SingleActivator(LogicalKeyboardKey.arrowLeft): _CreatorCommandIntent('left'),
+      SingleActivator(LogicalKeyboardKey.arrowRight): _CreatorCommandIntent('right'),
+      SingleActivator(LogicalKeyboardKey.comma): _CreatorCommandIntent('frameLeft'),
+      SingleActivator(LogicalKeyboardKey.period): _CreatorCommandIntent('frameRight'),
+    },
+    child: Actions(
+      actions: <Type,Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _command('play'); return null; }),
+        _CreatorCommandIntent: CallbackAction<_CreatorCommandIntent>(onInvoke: (i) { _command(i.command); return null; }),
+      },
+      child: Scaffold(
+
+    backgroundColor:const Color(0xff09090b),
+    appBar:AppBar(backgroundColor:const Color(0xff111114),title:const Tooltip(message:'Professional Video Studio',child:Text('CreatorOS • Video Studio',style:TextStyle(fontWeight:FontWeight.w800))),actions:[
+      IconButton(tooltip:'Undo',onPressed:e.undo,icon:const Icon(Icons.undo)),IconButton(tooltip:'Redo',onPressed:e.redo,icon:const Icon(Icons.redo)),IconButton(tooltip:'Open project',onPressed:openProject,icon:const Icon(Icons.folder_open_outlined)),IconButton(tooltip:'Recover autosave',onPressed:restoreAutosave,icon:const Icon(Icons.restore)),IconButton(tooltip:'Project name',onPressed:configureProjectName,icon:const Icon(Icons.drive_file_rename_outline)),IconButton(tooltip:'Save project',onPressed:saveProject,icon:const Icon(Icons.save_outlined)),
+      PopupMenuButton<String>(initialValue:resolution,onSelected:(v)=>setState(()=>resolution=v),itemBuilder:(_)=>['720p','1080p','4K'].map((v)=>PopupMenuItem(value:v,child:Text(v))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text(resolution))),
+      PopupMenuButton<String>(initialValue:format,onSelected:(v)=>setState(()=>format=v),itemBuilder:(_)=>['MP4'].map((v)=>PopupMenuItem(value:v,child:Text(v))).toList(),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Text(format))),
+      if(output!=null) Padding(padding:const EdgeInsets.only(right:6),child:OutlinedButton.icon(onPressed:configureExportName,icon:const Icon(Icons.drive_file_rename_outline),label:const Text('Name'))),if(output!=null) Padding(padding:const EdgeInsets.only(right:8),child:OutlinedButton.icon(onPressed:downloadExport,icon:const Icon(Icons.download_outlined),label:const Text('Download'))),if(exportHistory.isNotEmpty) Padding(padding:const EdgeInsets.only(right:8),child:IconButton(tooltip:'Export history',onPressed:showExportHistory,icon:const Icon(Icons.history))),
+      Padding(padding:const EdgeInsets.only(right:12),child:FilledButton.icon(onPressed:activeRenderId==null?render:cancelRender,icon:Icon(activeRenderId==null?Icons.file_upload_outlined:Icons.stop_circle_outlined),label:Text(activeRenderId==null?'Export':'Cancel')))
+    ]),
+    body:Column(children:[
+      Expanded(child:Row(children:[_toolRail(),Expanded(child:_preview()),_inspector()])),
+      SizedBox(height:350,child:ProTimelineV10(editor:e)),
+      _bottomBar(),
+    ])));
+
+  Widget _toolRail()=>Container(width:86,color:const Color(0xff111114),child:Column(children:[
+    _tool(Icons.video_file,'Import',importVideo),_tool(Icons.audiotrack,'Audio',importAudio),_tool(Icons.subtitles,'Caption',addCaption),
+    _tool(Icons.auto_awesome,'AI',()=>_snack('AI tools ready: Enhance, captions, cleanup, background removal')),
+    _tool(Icons.tune,'Color',()=>_snack('Color grading controls are in Inspector')),
+    _tool(Icons.speed,'Speed',()=>_snack('Select a clip to change speed')),
+    _tool(Icons.auto_fix_high,'Snap',()=>e.toggleSnapping()),
+    _tool(Icons.swap_horiz,'Ripple',()=>e.toggleRipple()),
+    const Spacer(),_tool(Icons.aspect_ratio,'Safe area',()=>setState(()=>showSafe=!showSafe)),
+  ]));
+  Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
+
+  Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Import video to start',style:TextStyle(color:Colors.white54,fontSize:18))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
+  Widget _round(IconData i,VoidCallback f)=>Material(color:Colors.white12,borderRadius:BorderRadius.circular(30),child:InkWell(onTap:f,borderRadius:BorderRadius.circular(30),child:Padding(padding:const EdgeInsets.all(10),child:Icon(i,color:Colors.white))));
+
+  Widget _inspector()=>Container(width:300,color:const Color(0xff111114),padding:const EdgeInsets.all(14),child:AnimatedBuilder(animation:e,builder:(_,__) {final c=e.selectedClip;if(c==null)return const Center(child:Text('Select a clip'));return ListView(children:[const Text('Inspector',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800)),const SizedBox(height:14),Text(c.name,style:const TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:14),
+    const Text('Timing',style:TextStyle(fontWeight:FontWeight.bold)),Text('Start ${c.start.inMilliseconds/1000}s • Duration ${c.timelineDuration.inMilliseconds/1000}s'),const SizedBox(height:8),
+    DropdownButtonFormField<double>(value:c.speed,decoration:const InputDecoration(labelText:'Speed'),items:const[.25,.5,1,1.5,2,4].map((v)=>DropdownMenuItem(value:v,child:Text('${v}x'))).toList(),onChanged:(v)=>e.setSpeed(v??1)),
+    const SizedBox(height:12),const Text('Color Grade',style:TextStyle(fontWeight:FontWeight.bold)),_signed('Brightness',c.brightness,-1,1,(v)=>e.setColorGrade(brightness:v)),_signed('Contrast',c.contrast,.2,2,(v)=>e.setColorGrade(contrast:v)),_signed('Saturation',c.saturation,0,2,(v)=>e.setColorGrade(saturation:v)),
+    const Text('Audio',style:TextStyle(fontWeight:FontWeight.bold)),_signed('Volume',c.volume,0,2,(v)=>e.setVolume(v)),
+    const SizedBox(height:8),Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>seekFrame(-1),icon:const Icon(Icons.chevron_left),label:const Text('Frame'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>seekFrame(1),icon:const Icon(Icons.chevron_right),label:const Text('Frame')))]),
+    const SizedBox(height:10),const Text('Motion',style:TextStyle(fontWeight:FontWeight.bold)),_slider('X',c.x,(v)=>e.setTransform(x:v)),_slider('Y',c.y,(v)=>e.setTransform(y:v)),_slider('Scale',c.width,(v)=>e.setTransform(width:v,height:v)),_slider('Opacity',c.opacity,(v)=>e.setTransform(opacity:v)),
+    const SizedBox(height:8),Wrap(spacing:6,children:[for(final p in ['x','y','scale','opacity','rotation'])ActionChip(label:Text('Key $p'),onPressed:()=>e.toggleKeyframe(p))]),
+    const SizedBox(height:10),Row(children:[Expanded(child:DropdownButtonFormField<String>(value:c.transitionIn,decoration:const InputDecoration(labelText:'In'),items:const['none','fade'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>e.setTransitionIn(v??'none'))),const SizedBox(width:8),Expanded(child:DropdownButtonFormField<String>(value:c.transitionOut,decoration:const InputDecoration(labelText:'Out'),items:const['none','fade'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>e.setTransitionOut(v??'none')))]),
+    const SizedBox(height:10),FilledButton.icon(onPressed:e.splitSelected,icon:const Icon(Icons.content_cut),label:const Text('Split at Playhead')),OutlinedButton.icon(onPressed:e.deleteSelected,icon:const Icon(Icons.delete_outline),label:const Text('Delete')),OutlinedButton.icon(onPressed:e.toggleMute,icon:const Icon(Icons.volume_off),label:Text(c.muted?'Unmute':'Mute'))]);}));
+  Widget _signed(String l,double v,double min,double max,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$l ${v.toStringAsFixed(2)}'),Slider(value:v.clamp(min,max),min:min,max:max,onChanged:f)]);
+  Widget _slider(String l,double v,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(l),Slider(value:v.clamp(0,1),min:0,max:1,onChanged:f)]);
+
+  Widget _bottomBar()=>Container(height:46,color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[SizedBox(width:220,child:LinearProgressIndicator(value: activeRenderId==null?0:renderProgress,minHeight:3)),const SizedBox(width:10),Text(status,style:const TextStyle(color:Colors.white54)),if(renderStartedAt!=null) ...[const SizedBox(width:8),Text('Elapsed ${DateTime.now().difference(renderStartedAt!).inSeconds}s',style:const TextStyle(fontSize:11,color:Colors.white38))],const SizedBox(width:12),Text(e.snapping?'SNAP':'FREE',style:const TextStyle(fontSize:11,color:Colors.white38)),const SizedBox(width:8),Text(e.rippleMode?'RIPPLE':'RIPPLE OFF',style:const TextStyle(fontSize:11,color:Colors.white38)),const SizedBox(width:12),Text('Playhead ${e.playhead.inMilliseconds/1000}s',style:const TextStyle(fontSize:11,color:Colors.white38)),const Spacer(),IconButton(tooltip:'Zoom out',onPressed:()=>e.setZoom(e.pixelsPerSecond-15),icon:const Icon(Icons.remove)),Text('${e.pixelsPerSecond.toInt()} px/s',style:const TextStyle(fontSize:11)),IconButton(tooltip:'Zoom in',onPressed:()=>e.setZoom(e.pixelsPerSecond+15),icon:const Icon(Icons.add)),const SizedBox(width:8),DropdownButton<String>(value:fps,underline:const SizedBox(),items:['24','30','60'].map((v)=>DropdownMenuItem(value:v,child:Text('$v FPS'))).toList(),onChanged:(v)=>setState(()=>fps=v??'30')),const SizedBox(width:14),DropdownButton<String>(value:quality,underline:const SizedBox(),items:['Standard','High','Ultra'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>quality=v??'High'))]));
+  void _snack(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
+}
+
+class SafeAreaPainter extends CustomPainter { @override void paint(Canvas c,Size s){final p=Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=Colors.white24;c.drawRect(Rect.fromLTWH(s.width*.05,s.height*.05,s.width*.9,s.height*.9),p);c.drawRect(Rect.fromLTWH(s.width*.1,s.height*.1,s.width*.8,s.height*.8),p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }

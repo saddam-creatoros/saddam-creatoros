@@ -1,0 +1,22 @@
+{
+  "name": "creatoros-mvp-services",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "collaboration": "node collaboration-server.mjs",
+    "audio": "node audio-server.mjs",
+    "mvp": "node mvp-server.mjs",
+    "production": "node production-server.mjs",
+    "db:init": "psql \"$DATABASE_URL\" -f schema-v63.sql"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "pg": "^8.16.3",
+    "@aws-sdk/client-s3": "^3.1000.0",
+    "stripe": "^18.5.0",
+    "@aws-sdk/s3-request-presigner": "^3.1000.0"
+  }
+}

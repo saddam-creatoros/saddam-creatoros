@@ -1,0 +1,82 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import { Pool } from 'pg';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import Stripe from 'stripe';
+
+const app = express();
+const PORT = Number(process.env.PRODUCTION_PORT || 8096);
+const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024 * 1024);
+const PRESIGN_TTL = Math.min(Number(process.env.S3_PRESIGN_TTL_SECONDS || 900), 3600);
+const DOWNLOAD_TTL = Math.min(Number(process.env.S3_DOWNLOAD_TTL_SECONDS || 900), 3600);
+const DATABASE_URL = process.env.DATABASE_URL;
+const jwtSecret = process.env.CREATOROS_JWT_SECRET;
+if (!DATABASE_URL) console.warn('DATABASE_URL is not set.');
+if (!jwtSecret) console.warn('CREATOROS_JWT_SECRET is not set.');
+const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined }) : null;
+const s3 = process.env.S3_BUCKET ? new S3Client({
+  region: process.env.S3_REGION || 'auto', endpoint: process.env.S3_ENDPOINT || undefined,
+  forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+  credentials: process.env.S3_ACCESS_KEY_ID ? { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY } : undefined,
+}) : null;
+const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use((req,res,next)=>{res.setHeader('Access-Control-Allow-Origin',process.env.CORS_ORIGIN||'*');res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization,If-Match,Idempotency-Key');res.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,DELETE,OPTIONS');if(req.method==='OPTIONS')return res.sendStatus(204);next();});
+// Stripe signature verification must receive the raw request body before JSON parsing.
+app.post('/billing/webhook', express.raw({type:'application/json', limit:'2mb'}), async (req,res)=>{
+  if(!stripe || !process.env.STRIPE_WEBHOOK_SECRET || !pool) return res.status(503).json({error:'WEBHOOK_NOT_CONFIGURED'});
+  try {
+    const event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET);
+    const inserted = await pool.query('insert into stripe_events(id,type) values($1,$2) on conflict (id) do nothing returning id',[event.id,event.type]);
+    if (!inserted.rowCount) return res.json({received:true,duplicate:true});
+    const obj = event.data.object;
+    if (event.type === 'checkout.session.completed') {
+      const userId = obj.client_reference_id || obj.metadata?.userId;
+      if (userId) await pool.query("update users set plan='pro',stripe_customer_id=$1,stripe_subscription_id=$2,updated_at=now() where id=$3",[obj.customer||null,obj.subscription||null,userId]);
+    } else if (event.type === 'customer.subscription.deleted') {
+      const userId = obj.metadata?.userId;
+      if (userId) await pool.query("update users set plan='free',stripe_subscription_id=null,updated_at=now() where id=$1",[userId]);
+      else if (obj.id) await pool.query("update users set plan='free',stripe_subscription_id=null,updated_at=now() where stripe_subscription_id=$1",[obj.id]);
+    } else if (event.type === 'customer.subscription.updated') {
+      const active = ['active','trialing','past_due'].includes(obj.status);
+      await pool.query("update users set plan=$1,updated_at=now() where stripe_subscription_id=$2",[active?'pro':'free',obj.id]);
+    }
+    res.json({received:true});
+  } catch(e) { console.error('stripe webhook',e); res.status(400).json({error:'INVALID_WEBHOOK'}); }
+});
+app.use(express.json({limit:'10mb'}));
+
+const b64=s=>Buffer.from(s).toString('base64url');
+function makeToken(u){const body=b64(JSON.stringify({sub:u.id,email:u.email,role:u.role,iat:Date.now(),exp:Date.now()+7*86400000}));return body+'.'+crypto.createHmac('sha256',jwtSecret||'dev-only').update(body).digest('base64url');}
+function auth(req,res,next){const h=req.headers.authorization||'';if(!h.startsWith('Bearer '))return res.status(401).json({error:'AUTH_REQUIRED'});const [p,s]=h.slice(7).split('.');try{const expected=crypto.createHmac('sha256',jwtSecret||'dev-only').update(p).digest('base64url');if(!s||s.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(s),Buffer.from(expected)))throw Error();const x=JSON.parse(Buffer.from(p,'base64url').toString());if(x.exp<Date.now())throw Error();req.user=x;next();}catch{return res.status(401).json({error:'INVALID_TOKEN'});}}
+const requireDb=(req,res,next)=>pool?next():res.status(503).json({error:'DATABASE_NOT_CONFIGURED'});
+const requireStorage=(req,res,next)=>s3?next():res.status(503).json({error:'OBJECT_STORAGE_NOT_CONFIGURED'});
+function safeName(name){return String(name||'file').slice(0,180).replace(/[^a-zA-Z0-9._-]/g,'_')}
+function validateUpload({name,mimeType,size}){if(!name)return 'NAME_REQUIRED';if(!mimeType||mimeType.length>180)return 'INVALID_MIME_TYPE';const n=Number(size);if(!Number.isFinite(n)||n<1)return 'INVALID_SIZE';if(n>MAX_UPLOAD_BYTES)return 'FILE_TOO_LARGE';return null;}
+
+app.get('/health',async(req,res)=>res.json({ok:true,service:'creatoros-production',version:'63',database:Boolean(pool),objectStorage:Boolean(s3),payments:Boolean(stripe)}));
+app.get('/ready',async(req,res)=>{try{if(!pool)return res.status(503).json({ready:false,error:'DATABASE_NOT_CONFIGURED'});await pool.query('select 1');if(!s3)return res.status(503).json({ready:false,error:'OBJECT_STORAGE_NOT_CONFIGURED'});res.json({ready:true});}catch(e){res.status(503).json({ready:false,error:'DEPENDENCY_UNAVAILABLE'});}});
+
+app.post('/auth/register',requireDb,async(req,res)=>{try{const {email,password,name}=req.body||{};if(!email||!password||password.length<8)return res.status(400).json({error:'EMAIL_AND_8_CHAR_PASSWORD_REQUIRED'});const key=String(email).trim().toLowerCase();const existing=await pool.query('select id from users where email=$1',[key]);if(existing.rowCount)return res.status(409).json({error:'EMAIL_EXISTS'});const salt=crypto.randomBytes(16).toString('hex');const hash=crypto.scryptSync(password,salt,64).toString('hex');const r=await pool.query('insert into users(email,name,password_hash,password_salt,role,plan) values($1,$2,$3,$4,$5,$6) returning id,email,name,role,plan',[key,String(name||key.split('@')[0]).slice(0,120),hash,salt,'owner','free']);res.status(201).json({user:r.rows[0],token:makeToken(r.rows[0])});}catch(e){console.error(e);res.status(500).json({error:'REGISTER_FAILED'});}});
+app.post('/auth/login',requireDb,async(req,res)=>{try{const key=String(req.body?.email||'').trim().toLowerCase();const u=(await pool.query('select id,email,name,password_hash,password_salt,role,plan from users where email=$1',[key])).rows[0];if(!u)return res.status(401).json({error:'INVALID_CREDENTIALS'});const h=crypto.scryptSync(String(req.body?.password||''),u.password_salt,64).toString('hex');if(h.length!==u.password_hash.length||!crypto.timingSafeEqual(Buffer.from(h,'hex'),Buffer.from(u.password_hash,'hex')))return res.status(401).json({error:'INVALID_CREDENTIALS'});const {password_hash,password_salt,...safe}=u;res.json({user:safe,token:makeToken(safe)});}catch(e){res.status(500).json({error:'LOGIN_FAILED'});}});
+app.get('/auth/me',auth,requireDb,async(req,res)=>{const u=(await pool.query('select id,email,name,role,plan from users where id=$1',[req.user.sub])).rows[0];if(!u)return res.status(404).json({error:'USER_NOT_FOUND'});res.json(u);});
+
+app.get('/projects',auth,requireDb,async(req,res)=>{const r=await pool.query('select id,name,type,data,version,created_at,updated_at from projects where owner_id=$1 order by updated_at desc',[req.user.sub]);res.json({projects:r.rows});});
+app.post('/projects',auth,requireDb,async(req,res)=>{const {name='Untitled Project',type='video',data={}}=req.body||{};const r=await pool.query('insert into projects(owner_id,name,type,data) values($1,$2,$3,$4) returning *',[req.user.sub,String(name).slice(0,120),type,data]);res.status(201).json(r.rows[0]);});
+app.get('/projects/:id',auth,requireDb,async(req,res)=>{const r=await pool.query('select * from projects where id=$1 and owner_id=$2',[req.params.id,req.user.sub]);if(!r.rowCount)return res.status(404).json({error:'PROJECT_NOT_FOUND'});res.json(r.rows[0]);});
+app.put('/projects/:id',auth,requireDb,async(req,res)=>{const expected=Number(req.headers['if-match']||0);const current=(await pool.query('select * from projects where id=$1 and owner_id=$2',[req.params.id,req.user.sub])).rows[0];if(!current)return res.status(404).json({error:'PROJECT_NOT_FOUND'});if(expected&&expected!==current.version)return res.status(409).json({error:'PROJECT_CONFLICT',serverVersion:current.version,project:current});const name=req.body?.name??current.name,type=req.body?.type??current.type,data=req.body?.data??current.data;const r=await pool.query('update projects set name=$1,type=$2,data=$3,version=version+1,updated_at=now() where id=$4 and owner_id=$5 returning *',[String(name).slice(0,120),type,data,req.params.id,req.user.sub]);res.json(r.rows[0]);});
+app.delete('/projects/:id',auth,requireDb,async(req,res)=>{const r=await pool.query('delete from projects where id=$1 and owner_id=$2',[req.params.id,req.user.sub]);if(!r.rowCount)return res.status(404).json({error:'PROJECT_NOT_FOUND'});res.sendStatus(204);});
+
+app.post('/storage/presign',auth,requireDb,requireStorage,async(req,res)=>{try{const {name,mimeType='application/octet-stream',size=0}=req.body||{};const err=validateUpload({name,mimeType,size});if(err)return res.status(400).json({error:err});const id=crypto.randomUUID();const clean=safeName(name);const key=`users/${req.user.sub}/assets/${id}/${clean}`;await pool.query('insert into assets(id,owner_id,name,mime_type,size_bytes,storage_key,status) values($1,$2,$3,$4,$5,$6,$7)',[id,req.user.sub,name,mimeType,Number(size),key,'pending']);const url=await getSignedUrl(s3,new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,ContentType:mimeType,ContentLength:Number(size)}),{expiresIn:PRESIGN_TTL});res.json({assetId:id,key,uploadUrl:url,expiresIn:PRESIGN_TTL,headers:{'Content-Type':mimeType}});}catch(e){console.error(e);res.status(500).json({error:'PRESIGN_FAILED'});}});
+app.post('/storage/assets/:id/complete',auth,requireDb,requireStorage,async(req,res)=>{try{const a=(await pool.query('select * from assets where id=$1 and owner_id=$2',[req.params.id,req.user.sub])).rows[0];if(!a)return res.status(404).json({error:'ASSET_NOT_FOUND'});const head=await s3.send(new HeadObjectCommand({Bucket:process.env.S3_BUCKET,Key:a.storage_key}));const actual=Number(head.ContentLength||0);if(actual!==Number(a.size_bytes))return res.status(400).json({error:'SIZE_MISMATCH',expected:Number(a.size_bytes),actual});const r=await pool.query("update assets set status='ready',etag=$1,uploaded_at=now(),updated_at=now() where id=$2 and owner_id=$3 returning id,name,mime_type,size_bytes,storage_key,status,etag,uploaded_at,created_at",[String(head.ETag||'').replaceAll('"',''),a.id,req.user.sub]);res.json(r.rows[0]);}catch(e){console.error(e);res.status(400).json({error:'UPLOAD_NOT_FOUND_OR_INVALID'});}});
+app.get('/storage/assets/:id/download',auth,requireDb,requireStorage,async(req,res)=>{try{const a=(await pool.query('select * from assets where id=$1 and owner_id=$2 and status=$3',[req.params.id,req.user.sub,'ready'])).rows[0];if(!a)return res.status(404).json({error:'ASSET_NOT_READY'});const url=await getSignedUrl(s3,new GetObjectCommand({Bucket:process.env.S3_BUCKET,Key:a.storage_key}),{expiresIn:DOWNLOAD_TTL});res.json({assetId:a.id,downloadUrl:url,expiresIn:DOWNLOAD_TTL});}catch(e){res.status(500).json({error:'DOWNLOAD_URL_FAILED'});}});
+app.get('/storage/assets',auth,requireDb,async(req,res)=>{const r=await pool.query('select id,name,mime_type,size_bytes,storage_key,status,etag,uploaded_at,created_at from assets where owner_id=$1 order by created_at desc',[req.user.sub]);res.json({assets:r.rows});});
+
+app.get('/billing/entitlement',auth,requireDb,async(req,res)=>{const u=(await pool.query('select plan,stripe_subscription_id from users where id=$1',[req.user.sub])).rows[0];res.json({plan:u?.plan||'free',active:!!u?.stripe_subscription_id||u?.plan==='free'});});
+app.post('/billing/checkout-session',auth,requireDb,async(req,res)=>{const priceId=process.env.STRIPE_PRO_PRICE_ID;if(!stripe||!priceId)return res.status(503).json({error:'PAYMENT_PROVIDER_NOT_CONFIGURED',provider:'stripe'});try{const u=(await pool.query('select id,email,name,stripe_customer_id from users where id=$1',[req.user.sub])).rows[0];let customer=u.stripe_customer_id;if(!customer){const c=await stripe.customers.create({email:u.email,name:u.name,metadata:{userId:u.id}});customer=c.id;await pool.query('update users set stripe_customer_id=$1,updated_at=now() where id=$2',[customer,u.id]);}const session=await stripe.checkout.sessions.create({mode:'subscription',customer,line_items:[{price:priceId,quantity:1}],success_url:process.env.BILLING_SUCCESS_URL,cancel_url:process.env.BILLING_CANCEL_URL,client_reference_id:req.user.sub,metadata:{userId:req.user.sub,product:'creatoros-pro'},subscription_data:{metadata:{userId:req.user.sub}}},{idempotencyKey:req.headers['idempotency-key']||undefined});res.status(201).json({provider:'stripe',checkoutUrl:session.url,sessionId:session.id});}catch(e){console.error(e);res.status(500).json({error:'CHECKOUT_FAILED'});}});
+
+app.use((err,req,res,next)=>{console.error(err);if(res.headersSent)return next(err);res.status(500).json({error:'INTERNAL_SERVER_ERROR'});});
+app.listen(PORT,()=>console.log(`CreatorOS production V63 listening on ${PORT}`));

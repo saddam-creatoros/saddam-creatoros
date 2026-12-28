@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync(new URL('../render-service/production-server.mjs',import.meta.url),'utf8');
+assert(src.includes("getSignedUrl"));
+assert(src.includes("/storage/assets/:id/complete"));
+assert(src.includes("HeadObjectCommand"));
+assert(src.includes("express.raw({type:'application/json'"));
+assert(src.indexOf("app.post('/billing/webhook'") < src.indexOf("app.use(express.json"));
+assert(src.includes("stripe_events"));
+console.log('V62 static smoke test passed');
