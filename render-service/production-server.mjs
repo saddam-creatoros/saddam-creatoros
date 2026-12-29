@@ -1,7 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { Pool } from 'pg';
-import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import Stripe from 'stripe';
 
@@ -57,8 +57,31 @@ const requireStorage=(req,res,next)=>s3?next():res.status(503).json({error:'OBJE
 function safeName(name){return String(name||'file').slice(0,180).replace(/[^a-zA-Z0-9._-]/g,'_')}
 function validateUpload({name,mimeType,size}){if(!name)return 'NAME_REQUIRED';if(!mimeType||mimeType.length>180)return 'INVALID_MIME_TYPE';const n=Number(size);if(!Number.isFinite(n)||n<1)return 'INVALID_SIZE';if(n>MAX_UPLOAD_BYTES)return 'FILE_TOO_LARGE';return null;}
 
-app.get('/health',async(req,res)=>res.json({ok:true,service:'creatoros-production',version:'63',database:Boolean(pool),objectStorage:Boolean(s3),payments:Boolean(stripe)}));
-app.get('/ready',async(req,res)=>{try{if(!pool)return res.status(503).json({ready:false,error:'DATABASE_NOT_CONFIGURED'});await pool.query('select 1');if(!s3)return res.status(503).json({ready:false,error:'OBJECT_STORAGE_NOT_CONFIGURED'});res.json({ready:true});}catch(e){res.status(503).json({ready:false,error:'DEPENDENCY_UNAVAILABLE'});}});
+app.get('/health',async(req,res)=>res.json({ok:true,service:'creatoros-production',version:'64.1',database:Boolean(pool),objectStorage:Boolean(s3),payments:Boolean(stripe)}));
+app.get('/ready',async(req,res)=>{
+  const checks={database:{configured:Boolean(pool),ok:false},objectStorage:{configured:Boolean(s3),ok:false}};
+  if(!pool){checks.database.error='DATABASE_NOT_CONFIGURED';return res.status(503).json({ready:false,error:'DATABASE_NOT_CONFIGURED',checks});}
+  try{
+    await pool.query('select 1');
+    checks.database.ok=true;
+  }catch(e){
+    console.error('[READY][DATABASE] Database readiness check failed:',e);
+    checks.database.errorCode=e?.code||'UNKNOWN';
+    checks.database.errorMessage=String(e?.message||'Unknown database error').slice(0,300);
+    return res.status(503).json({ready:false,error:'DATABASE_UNAVAILABLE',checks});
+  }
+  if(!s3){checks.objectStorage.error='OBJECT_STORAGE_NOT_CONFIGURED';return res.status(503).json({ready:false,error:'OBJECT_STORAGE_NOT_CONFIGURED',checks});}
+  try{
+    await s3.send(new HeadBucketCommand({Bucket:process.env.S3_BUCKET}));
+    checks.objectStorage.ok=true;
+  }catch(e){
+    console.error('[READY][OBJECT_STORAGE] R2/S3 readiness check failed:',e);
+    checks.objectStorage.errorCode=e?.Code||e?.code||e?.name||'UNKNOWN';
+    checks.objectStorage.errorMessage=String(e?.message||'Unknown object storage error').slice(0,300);
+    return res.status(503).json({ready:false,error:'OBJECT_STORAGE_UNAVAILABLE',checks});
+  }
+  res.json({ready:true,checks});
+});
 
 app.post('/auth/register',requireDb,async(req,res)=>{try{const {email,password,name}=req.body||{};if(!email||!password||password.length<8)return res.status(400).json({error:'EMAIL_AND_8_CHAR_PASSWORD_REQUIRED'});const key=String(email).trim().toLowerCase();const existing=await pool.query('select id from users where email=$1',[key]);if(existing.rowCount)return res.status(409).json({error:'EMAIL_EXISTS'});const salt=crypto.randomBytes(16).toString('hex');const hash=crypto.scryptSync(password,salt,64).toString('hex');const r=await pool.query('insert into users(email,name,password_hash,password_salt,role,plan) values($1,$2,$3,$4,$5,$6) returning id,email,name,role,plan',[key,String(name||key.split('@')[0]).slice(0,120),hash,salt,'owner','free']);res.status(201).json({user:r.rows[0],token:makeToken(r.rows[0])});}catch(e){console.error(e);res.status(500).json({error:'REGISTER_FAILED'});}});
 app.post('/auth/login',requireDb,async(req,res)=>{try{const key=String(req.body?.email||'').trim().toLowerCase();const u=(await pool.query('select id,email,name,password_hash,password_salt,role,plan from users where email=$1',[key])).rows[0];if(!u)return res.status(401).json({error:'INVALID_CREDENTIALS'});const h=crypto.scryptSync(String(req.body?.password||''),u.password_salt,64).toString('hex');if(h.length!==u.password_hash.length||!crypto.timingSafeEqual(Buffer.from(h,'hex'),Buffer.from(u.password_hash,'hex')))return res.status(401).json({error:'INVALID_CREDENTIALS'});const {password_hash,password_salt,...safe}=u;res.json({user:safe,token:makeToken(safe)});}catch(e){res.status(500).json({error:'LOGIN_FAILED'});}});
@@ -79,4 +102,4 @@ app.get('/billing/entitlement',auth,requireDb,async(req,res)=>{const u=(await po
 app.post('/billing/checkout-session',auth,requireDb,async(req,res)=>{const priceId=process.env.STRIPE_PRO_PRICE_ID;if(!stripe||!priceId)return res.status(503).json({error:'PAYMENT_PROVIDER_NOT_CONFIGURED',provider:'stripe'});try{const u=(await pool.query('select id,email,name,stripe_customer_id from users where id=$1',[req.user.sub])).rows[0];let customer=u.stripe_customer_id;if(!customer){const c=await stripe.customers.create({email:u.email,name:u.name,metadata:{userId:u.id}});customer=c.id;await pool.query('update users set stripe_customer_id=$1,updated_at=now() where id=$2',[customer,u.id]);}const session=await stripe.checkout.sessions.create({mode:'subscription',customer,line_items:[{price:priceId,quantity:1}],success_url:process.env.BILLING_SUCCESS_URL,cancel_url:process.env.BILLING_CANCEL_URL,client_reference_id:req.user.sub,metadata:{userId:req.user.sub,product:'creatoros-pro'},subscription_data:{metadata:{userId:req.user.sub}}},{idempotencyKey:req.headers['idempotency-key']||undefined});res.status(201).json({provider:'stripe',checkoutUrl:session.url,sessionId:session.id});}catch(e){console.error(e);res.status(500).json({error:'CHECKOUT_FAILED'});}});
 
 app.use((err,req,res,next)=>{console.error(err);if(res.headersSent)return next(err);res.status(500).json({error:'INTERNAL_SERVER_ERROR'});});
-app.listen(PORT,()=>console.log(`CreatorOS production V63 listening on ${PORT}`));
+app.listen(PORT,()=>console.log(`CreatorOS production V64.1 listening on ${PORT}`));
