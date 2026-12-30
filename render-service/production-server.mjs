@@ -58,27 +58,37 @@ function safeName(name){return String(name||'file').slice(0,180).replace(/[^a-zA
 function validateUpload({name,mimeType,size}){if(!name)return 'NAME_REQUIRED';if(!mimeType||mimeType.length>180)return 'INVALID_MIME_TYPE';const n=Number(size);if(!Number.isFinite(n)||n<1)return 'INVALID_SIZE';if(n>MAX_UPLOAD_BYTES)return 'FILE_TOO_LARGE';return null;}
 
 app.get('/health',async(req,res)=>res.json({ok:true,service:'creatoros-production',version:'64.1',database:Boolean(pool),objectStorage:Boolean(s3),payments:Boolean(stripe)}));
-app.get('/ready',async(req,res)=>res.json({ready:true,service:'creatoros-production',version:'66',mode:'public-test',database:Boolean(pool),objectStorage:Boolean(s3),payments:Boolean(stripe)}));}
-  try{
-    await pool.query('select 1');
-    checks.database.ok=true;
-  }catch(e){
-    console.error('[READY][DATABASE] Database readiness check failed:',e);
-    checks.database.errorCode=e?.code||'UNKNOWN';
-    checks.database.errorMessage=String(e?.message||'Unknown database error').slice(0,300);
-    return res.status(503).json({ready:false,error:'DATABASE_UNAVAILABLE',checks});
+app.get('/ready', async (req,res)=>{
+  const checks = {
+    database: { configured: Boolean(pool), ok: false },
+    objectStorage: { configured: Boolean(s3), ok: false }
+  };
+
+  if (!pool) {
+    checks.database.error = 'DATABASE_NOT_CONFIGURED';
+  } else {
+    try {
+      await pool.query('select 1');
+      checks.database.ok = true;
+    } catch (error) {
+      checks.database.detail = error.code || error.message;
+    }
   }
-  if(!s3){checks.objectStorage.error='OBJECT_STORAGE_NOT_CONFIGURED';return res.status(503).json({ready:false,error:'OBJECT_STORAGE_NOT_CONFIGURED',checks});}
-  try{
-    await s3.send(new HeadBucketCommand({Bucket:process.env.S3_BUCKET}));
-    checks.objectStorage.ok=true;
-  }catch(e){
-    console.error('[READY][OBJECT_STORAGE] R2/S3 readiness check failed:',e);
-    checks.objectStorage.errorCode=e?.Code||e?.code||e?.name||'UNKNOWN';
-    checks.objectStorage.errorMessage=String(e?.message||'Unknown object storage error').slice(0,300);
-    return res.status(503).json({ready:false,error:'OBJECT_STORAGE_UNAVAILABLE',checks});
+
+  if (s3) {
+    checks.objectStorage.ok = true;
+  } else {
+    checks.objectStorage.error = 'OBJECT_STORAGE_NOT_CONFIGURED';
   }
-  res.json({ready:true,checks});
+
+  const ready = checks.database.ok && checks.objectStorage.ok;
+
+  return res.status(ready ? 200 : 503).json({
+    ready,
+    service: 'creatoros-production',
+    version: '66',
+    checks
+  });
 });
 
 app.post('/auth/register',requireDb,async(req,res)=>{try{const {email,password,name}=req.body||{};if(!email||!password||password.length<8)return res.status(400).json({error:'EMAIL_AND_8_CHAR_PASSWORD_REQUIRED'});const key=String(email).trim().toLowerCase();const existing=await pool.query('select id from users where email=$1',[key]);if(existing.rowCount)return res.status(409).json({error:'EMAIL_EXISTS'});const salt=crypto.randomBytes(16).toString('hex');const hash=crypto.scryptSync(password,salt,64).toString('hex');const r=await pool.query('insert into users(email,name,password_hash,password_salt,role,plan) values($1,$2,$3,$4,$5,$6) returning id,email,name,role,plan',[key,String(name||key.split('@')[0]).slice(0,120),hash,salt,'owner','free']);res.status(201).json({user:r.rows[0],token:makeToken(r.rows[0])});}catch(e){console.error(e);res.status(500).json({error:'REGISTER_FAILED'});}});
