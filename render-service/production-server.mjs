@@ -10,14 +10,20 @@ const PORT = Number(process.env.PRODUCTION_PORT || 8096);
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024 * 1024);
 const PRESIGN_TTL = Math.min(Number(process.env.S3_PRESIGN_TTL_SECONDS || 900), 3600);
 const DOWNLOAD_TTL = Math.min(Number(process.env.S3_DOWNLOAD_TTL_SECONDS || 900), 3600);
-const DATABASE_URL = process.env.DATABASE_URL;
 const jwtSecret = process.env.CREATOROS_JWT_SECRET;
-if (!DATABASE_URL) console.warn('DATABASE_URL is not set.');
-if (!jwtSecret) console.warn('CREATOROS_JWT_SECRET is not set.');
-const pool = DATABASE_URL ? new Pool({
-  connectionString: DATABASE_URL,
+if (!process.env.PGHOST) console.warn('PGHOST is not set.');
+if (!process.env.PGDATABASE) console.warn('PGDATABASE is not set.');
+if (!process.env.PGUSER) console.warn('PGUSER is not set.');
+
+const pool = new Pool({
+  host: process.env.PGHOST,
+  port: Number(process.env.PGPORT || 5432),
+  database: process.env.PGDATABASE,
+  user: process.env.PGUSER,
+  password: process.env.PGPASSWORD,
   ssl: { rejectUnauthorized: false }
-}) : null;
+});
+
 const s3 = process.env.S3_BUCKET ? new S3Client({
   region: process.env.S3_REGION || 'auto', endpoint: process.env.S3_ENDPOINT || undefined,
   forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
