@@ -3,7 +3,7 @@ services:
     name: creatoros-api
     runtime: docker
     dockerfilePath: ./render-service/Dockerfile
-    dockerContext: ./render-service
+    dockerContext: .
     healthCheckPath: /ready
     envVars:
       - key: PRODUCTION_PORT
