@@ -8,7 +8,7 @@ import Stripe from 'stripe';
 const app = express();
 app.use(express.static('/app/web'));
 app.get('/', (req, res) => {
-  res.sendFile('/app/web/index.html');
+  res.sendFile('index.html', { root: '/app/web' });
 });
 const PORT = Number(process.env.PRODUCTION_PORT || 8096);
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024 * 1024);
