@@ -1,7 +1,7 @@
 # =========================
 # STAGE 1 — Flutter Web Build
 # =========================
-FROM ghcr.io/ghcr.io/cirruslabs/flutter:3.41.0 AS flutter-build
+FROM ghcr.io/ghcr.io/cirruslabs/flutter:3.50.4 AS flutter-build
 
 WORKDIR /app/flutter
 
