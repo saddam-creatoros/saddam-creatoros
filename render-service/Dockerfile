@@ -5,7 +5,7 @@ FROM ghcr.io/cirruslabs/flutter:stable AS flutter-build
 
 WORKDIR /app/flutter
 
-COPY flutter/pubspec.yaml flutter/pubspec.lock* ./
+COPY flutter/pubspec.yaml ./
 RUN flutter pub get
 
 COPY flutter/ ./
