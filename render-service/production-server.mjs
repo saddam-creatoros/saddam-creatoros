@@ -14,7 +14,10 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const jwtSecret = process.env.CREATOROS_JWT_SECRET;
 if (!DATABASE_URL) console.warn('DATABASE_URL is not set.');
 if (!jwtSecret) console.warn('CREATOROS_JWT_SECRET is not set.');
-const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined }) : null;
+const pool = DATABASE_URL ? new Pool({
+  connectionString: DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+}) : null;
 const s3 = process.env.S3_BUCKET ? new S3Client({
   region: process.env.S3_REGION || 'auto', endpoint: process.env.S3_ENDPOINT || undefined,
   forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
