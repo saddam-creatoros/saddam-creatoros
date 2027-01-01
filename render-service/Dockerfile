@@ -31,7 +31,10 @@ RUN flutter pub get
 COPY flutter/ ./
 
 # Generate the missing Flutter Web platform files without replacing the app source.
-RUN flutter create --platforms web .
+RUN flutter create --platforms web /tmp/creatoros_web_template \
+    && rm -rf web \
+    && cp -a /tmp/creatoros_web_template/web ./web \
+    && rm -rf /tmp/creatoros_web_template
 
 RUN flutter build web --release
 
