@@ -6,16 +6,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import Stripe from 'stripe';
 
 const app = express();
-// Frontend is deployed independently from the production API.
-app.get('/', (req, res) => {
-  res.json({
-    service: 'CreatorOS API',
-    status: 'online',
-    frontend: 'separate-web-deployment',
-    health: '/health',
-    readiness: '/ready'
-  });
-});
+// Production web frontend is served by the same Node service to remove the Flutter Web build dependency.
+app.use(express.static('/app/web', { index: 'index.html' }));
 const PORT = Number(process.env.PRODUCTION_PORT || 8096);
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024 * 1024);
 const PRESIGN_TTL = Math.min(Number(process.env.S3_PRESIGN_TTL_SECONDS || 900), 3600);
@@ -129,4 +121,4 @@ app.get('/billing/entitlement',auth,requireDb,async(req,res)=>{const u=(await po
 app.post('/billing/checkout-session',auth,requireDb,async(req,res)=>{const priceId=process.env.STRIPE_PRO_PRICE_ID;if(!stripe||!priceId)return res.status(503).json({error:'PAYMENT_PROVIDER_NOT_CONFIGURED',provider:'stripe'});try{const u=(await pool.query('select id,email,name,stripe_customer_id from users where id=$1',[req.user.sub])).rows[0];let customer=u.stripe_customer_id;if(!customer){const c=await stripe.customers.create({email:u.email,name:u.name,metadata:{userId:u.id}});customer=c.id;await pool.query('update users set stripe_customer_id=$1,updated_at=now() where id=$2',[customer,u.id]);}const session=await stripe.checkout.sessions.create({mode:'subscription',customer,line_items:[{price:priceId,quantity:1}],success_url:process.env.BILLING_SUCCESS_URL,cancel_url:process.env.BILLING_CANCEL_URL,client_reference_id:req.user.sub,metadata:{userId:req.user.sub,product:'creatoros-pro'},subscription_data:{metadata:{userId:req.user.sub}}},{idempotencyKey:req.headers['idempotency-key']||undefined});res.status(201).json({provider:'stripe',checkoutUrl:session.url,sessionId:session.id});}catch(e){console.error(e);res.status(500).json({error:'CHECKOUT_FAILED'});}});
 
 app.use((err,req,res,next)=>{console.error(err);if(res.headersSent)return next(err);res.status(500).json({error:'INTERNAL_SERVER_ERROR'});});
-app.listen(PORT,()=>console.log(`CreatorOS production V64.1 listening on ${PORT}`));
+app.listen(PORT,()=>console.log(`CreatorOS production web+API listening on ${PORT}`));
