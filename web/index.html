@@ -8,7 +8,26 @@
 <main><header><div><small>CREATOR WORKSPACE</small><h1 id="title">Build something great.</h1></div><div><span id="plan" class="pill">Guest</span> <button id="newTop" class="primary">＋ New project</button></div></header>
 <section id="guest"><div class="hero"><div><span class="badge">CREATOROS WEB</span><h2>Your creative workspace is ready.</h2><p>A production web edition for projects, media and the CreatorOS backend — no Flutter Web compiler required.</p><button id="start" class="primary big">Start creating</button></div><div class="orb">C<span>OS</span></div></div></section>
 <section id="app" class="hidden">
-<div id="home" class="view"><div class="stats"><article><small>Projects</small><b id="countProjects">0</b></article><article><small>Media assets</small><b id="countAssets">0</b></article><article><small>Plan</small><b id="countPlan">FREE</b></article></div><div class="head"><div><h3>Recent projects</h3><small>Saved in production database</small></div><button class="secondary" data-view="projects">View all</button></div><div id="recent" class="grid"></div></div>
+<div id="home" class="view creator-home">
+  <div class="mobile-home-top">
+    <div class="mobile-brand"><span class="brand-mark">C</span><div><strong>Creator<span>OS</span></strong><small>Create. Enhance. Share.</small></div></div>
+    <div class="home-actions"><button class="icon-btn" aria-label="Notifications">♧</button><div class="avatar">S</div></div>
+  </div>
+  <div class="welcome"><h2>Welcome back, <span>Saddam</span> 👋</h2><p>What do you want to create today?</p></div>
+  <div class="studio-grid">
+    <button class="studio-card video" data-studio="video"><span class="studio-icon">▣</span><strong>Video Studio</strong><small>Edit, enhance, add effects<br>and more</small><span class="arrow">→</span></button>
+    <button class="studio-card audio" data-studio="audio"><span class="studio-icon">◖)))</span><strong>Audio Studio</strong><small>Record, clean, enhance<br>and mix audio</small><span class="arrow">→</span></button>
+    <button class="studio-card design" data-studio="design"><span class="studio-icon">▧</span><strong>Design Studio</strong><small>Create graphics, thumbnails,<br>posters and more</small><span class="arrow">→</span></button>
+    <button class="studio-card ai" data-studio="ai"><span class="studio-icon">✦</span><strong>AI Tools</strong><small>Powered by AI to enhance<br>your content</small><span class="arrow">→</span></button>
+  </div>
+  <div class="recent-heading"><div><h3>Recent Projects</h3></div><button class="see-all" data-view="projects">See All ›</button></div>
+  <div class="reference-recent">
+    <button class="recent-row"><span class="thumb video-thumb">▶</span><span><b>YouTube Video Edit</b><small>Today · 03:24</small></span><i>⋮</i></button>
+    <button class="recent-row"><span class="thumb audio-thumb">♫</span><span><b>Podcast Audio</b><small>Yesterday · 07:18</small></span><i>⋮</i></button>
+    <button class="recent-row"><span class="thumb design-thumb">▧</span><span><b>Forex Thumbnail</b><small>2 days ago</small></span><i>⋮</i></button>
+  </div>
+  <div class="home-data" aria-hidden="true"><span id="countProjects">0</span><span id="countAssets">0</span><span id="countPlan">FREE</span></div>
+</div>
 <div id="projects" class="view hidden"><div class="head"><div><h3>Projects</h3><small>Create and manage your work.</small></div><button id="newProject" class="primary">＋ New project</button></div><div id="all" class="grid"></div></div>
 <div id="media" class="view hidden"><div class="head"><div><h3>Media library</h3><small>Upload directly to production storage.</small></div><label class="primary upload">Upload media<input id="file" type="file" accept="video/*,audio/*,image/*"></label></div><div id="progress" class="progress hidden"><i></i></div><div id="assets"></div></div>
 <div id="editor" class="view hidden">
@@ -43,5 +62,12 @@
 </section></main></div>
 <div id="auth" class="modal hidden"><div class="modalbox"><button class="x" data-close="auth">×</button><div class="brand mini"><b>C</b><strong>CreatorOS</strong></div><div class="tabs"><button id="loginTab" class="active">Sign in</button><button id="regTab">Create account</button></div><form id="authForm"><label id="nameRow" class="hidden">Name<input id="name"></label><label>Email<input id="email" type="email" required></label><label class="password-field">Password<div class="password-wrap"><input id="password" type="password" minlength="8" required><button type="button" id="togglePassword" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button></div></label><button class="primary full" id="authSubmit">Sign in</button><p id="authMsg"></p></form></div></div>
 <div id="projectModal" class="modal hidden"><div class="modalbox"><button class="x" data-close="project">×</button><span class="badge">NEW PROJECT</span><h3>Create a project</h3><form id="projectForm"><label>Name<input id="projectName" value="My CreatorOS Project" required></label><label>Type<select id="projectType"><option value="video">Video</option><option value="audio">Audio</option><option value="design">Design</option></select></label><button class="primary full">Create</button></form></div></div>
+<nav class="mobile-bottom-nav">
+  <button class="active" data-view="home"><span>⌂</span><small>Home</small></button>
+  <button data-view="projects"><span>□</span><small>Projects</small></button>
+  <button class="create-center" id="mobileCreate"><span>＋</span><small>Create</small></button>
+  <button data-view="media"><span>✦</span><small>AI Tools</small></button>
+  <button data-view="media"><span>♙</span><small>Profile</small></button>
+</nav>
 <div id="toast"></div><script src="/app.js" defer></script>
 </body></html>
