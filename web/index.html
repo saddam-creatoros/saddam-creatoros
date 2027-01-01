@@ -31,34 +31,42 @@
 <div id="projects" class="view hidden"><div class="head"><div><h3>Projects</h3><small>Create and manage your work.</small></div><button id="newProject" class="primary">＋ New project</button></div><div id="all" class="grid"></div></div>
 <div id="media" class="view hidden"><div class="head"><div><h3>Media library</h3><small>Upload directly to production storage.</small></div><label class="primary upload">Upload media<input id="file" type="file" accept="video/*,audio/*,image/*"></label></div><div id="progress" class="progress hidden"><i></i></div><div id="assets"></div></div>
 <div id="editor" class="view hidden">
-  <div class="editor-head">
-    <div>
-      <button id="backToProjects" class="secondary">← Projects</button>
-      <div class="editor-kicker">WEB EDITOR</div>
-      <h3 id="editorTitle">Project editor</h3>
-      <small id="editorMeta">Loading project…</small>
-    </div>
-    <div class="editor-actions">
-      <span id="editorSaveState" class="save-state">Saved</span>
-      <button id="saveProject" class="primary">Save project</button>
-    </div>
+  <div class="pro-editor-head">
+    <button id="backToProjects" class="editor-icon-btn">←</button>
+    <div class="pro-editor-title"><strong id="editorTitle">Project editor</strong><small id="editorMeta">VIDEO · version 1</small></div>
+    <div class="pro-editor-actions"><button class="editor-icon-btn">↶</button><button class="editor-icon-btn">↷</button><button id="saveProject" class="editor-save">Save</button></div>
   </div>
-  <div class="editor-layout">
-    <section class="editor-stage">
-      <div class="stage-top"><span>Preview</span><span id="editorType" class="pill">VIDEO</span></div>
-      <div class="preview"><div class="preview-mark">C</div><p id="previewText">Import media to start creating.</p></div>
-      <div class="timeline">
-        <div class="timeline-head"><b>Timeline</b><small id="timelineCount">0 clips</small></div>
-        <div id="timelineTracks" class="timeline-tracks"><div class="timeline-empty">No clips added yet.</div></div>
+  <div class="pro-editor-workspace">
+    <section class="pro-editor-main">
+      <div class="pro-preview-wrap">
+        <div class="pro-preview">
+          <div class="preview-mark">C</div>
+          <p id="previewText">Import media to start creating.</p>
+          <button class="preview-play">▶</button>
+        </div>
       </div>
+      <div class="pro-time"><span>00:00</span><span id="timelineCount">0 clips</span><span>00:30</span></div>
+      <div id="timelineTracks" class="pro-timeline"><div class="timeline-empty">Add media to start your timeline.</div></div>
+      <div class="editor-tools">
+        <button data-tool="cut"><span>✂</span><b>Cut</b></button>
+        <button data-tool="trim"><span>↔</span><b>Trim</b></button>
+        <button data-tool="split"><span>◫</span><b>Split</b></button>
+        <button data-tool="speed"><span>◔</span><b>Speed</b></button>
+        <button data-tool="crop"><span>⌗</span><b>Crop</b></button>
+        <button data-tool="audio"><span>♫</span><b>Audio</b></button>
+        <button data-tool="text"><span>T</span><b>Text</b></button>
+        <button data-tool="captions"><span>CC</span><b>Captions</b></button>
+        <button data-tool="effects"><span>✦</span><b>Effects</b></button>
+        <button data-tool="adjust"><span>☷</span><b>Adjust</b></button>
+      </div>
+      <button class="ai-enhance-cta" data-tool="ai"><span>✦</span> AI Enhance <small>Improve quality, lighting &amp; color</small></button>
     </section>
-    <aside class="editor-panel">
-      <div class="panel-title">Project media</div>
-      <small class="panel-note">Choose uploaded media to add it to this project.</small>
+    <aside class="pro-editor-panel">
+      <div class="panel-head"><div><strong>Project Media</strong><small>Choose media for this project</small></div><label class="mini-upload">＋ Add media<input id="editorFile" type="file" accept="video/*,audio/*,image/*"></label></div>
       <div id="editorAssets"></div>
     </aside>
   </div>
-</div>
+</div></div>
 </section></main></div>
 <div id="auth" class="modal hidden"><div class="modalbox"><button class="x" data-close="auth">×</button><div class="brand mini"><b>C</b><strong>CreatorOS</strong></div><div class="tabs"><button id="loginTab" class="active">Sign in</button><button id="regTab">Create account</button></div><form id="authForm"><label id="nameRow" class="hidden">Name<input id="name"></label><label>Email<input id="email" type="email" required></label><label class="password-field">Password<div class="password-wrap"><input id="password" type="password" minlength="8" required><button type="button" id="togglePassword" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button></div></label><button class="primary full" id="authSubmit">Sign in</button><p id="authMsg"></p></form></div></div>
 <div id="projectModal" class="modal hidden"><div class="modalbox"><button class="x" data-close="project">×</button><span class="badge">NEW PROJECT</span><h3>Create a project</h3><form id="projectForm"><label>Name<input id="projectName" value="My CreatorOS Project" required></label><label>Type<select id="projectType"><option value="video">Video</option><option value="audio">Audio</option><option value="design">Design</option></select></label><button class="primary full">Create</button></form></div></div>
