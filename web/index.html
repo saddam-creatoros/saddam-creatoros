@@ -30,6 +30,8 @@
 </div>
 <div id="projects" class="view hidden"><div class="head"><div><h3>Projects</h3><small>Create and manage your work.</small></div><button id="newProject" class="primary">＋ New project</button></div><div id="all" class="grid"></div></div>
 <div id="media" class="view hidden"><div class="head"><div><h3>Media library</h3><small>Upload directly to production storage.</small></div><label class="primary upload">Upload media<input id="file" type="file" accept="video/*,audio/*,image/*"></label></div><div id="progress" class="progress hidden"><i></i></div><div id="assets"></div></div>
+<div id="ai" class="view hidden"><div class="workspace-page"><div class="page-kicker">CREATOROS AI</div><h3>AI Tools</h3><p class="page-subtitle">Enhance, clean and prepare your content with intelligent tools.</p><div class="ai-grid"><button class="ai-tool-card"><span>HD</span><strong>Improve Quality</strong><small>Upscale and restore clarity.</small></button><button class="ai-tool-card"><span>≋</span><strong>Reduce Noise</strong><small>Clean background and recording noise.</small></button><button class="ai-tool-card"><span>✦</span><strong>Sharpen</strong><small>Recover detail and edge clarity.</small></button><button class="ai-tool-card"><span>◉</span><strong>Improve Lighting</strong><small>Balance exposure and low-light footage.</small></button><button class="ai-tool-card"><span>◌</span><strong>Improve Color</strong><small>Correct color, contrast and tone.</small></button><button class="ai-tool-card"><span>▣</span><strong>Stabilize</strong><small>Reduce camera shake and smooth motion.</small></button></div></div></div>
+<div id="profile" class="view hidden"><div class="workspace-page"><div class="profile-card"><div class="profile-avatar">S</div><div><div class="page-kicker">ACCOUNT</div><h3 id="profileName">Creator</h3><p id="profileEmail" class="page-subtitle">—</p></div><span id="adminBadge" class="role-badge hidden">ADMIN</span></div><div class="profile-grid"><div><small>ROLE</small><strong id="profileRole">USER</strong></div><div><small>PLAN</small><strong id="profilePlan">FREE</strong></div><div><small>PROJECTS</small><strong id="countProjectsProfile">0</strong></div></div><button id="profileLogout" class="secondary full profile-logout">Sign out</button></div></div>
 <div id="editor" class="view hidden">
   <div class="pro-editor-head">
     <button id="backToProjects" class="editor-icon-btn">←</button>
@@ -74,8 +76,8 @@
   <button class="active" data-view="home"><span>⌂</span><small>Home</small></button>
   <button data-view="projects"><span>□</span><small>Projects</small></button>
   <button class="create-center" id="mobileCreate"><span>＋</span><small>Create</small></button>
-  <button data-view="media"><span>✦</span><small>AI Tools</small></button>
-  <button data-view="media"><span>♙</span><small>Profile</small></button>
+  <button data-view="ai"><span>✦</span><small>AI Tools</small></button>
+  <button data-view="profile"><span>♙</span><small>Profile</small></button>
 </nav>
 <div id="toast"></div><script src="/app.js" defer></script>
 </body></html>
