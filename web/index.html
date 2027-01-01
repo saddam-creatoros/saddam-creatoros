@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b10"><title>CreatorOS</title><link rel="stylesheet" href="/styles.css"></head>
+<body>
+<div class="shell">
+<aside><div class="brand"><b>C</b><div><strong>CreatorOS</strong><small>Create. Enhance. Share.</small></div></div>
+<nav><button class="active" data-view="home">⌂ Workspace</button><button data-view="projects">▣ Projects</button><button data-view="media">◉ Media</button></nav>
+<div class="side"><span id="apiDot">●</span> API <em id="apiStatus">Checking</em><button id="logout" class="ghost hidden">Sign out</button></div></aside>
+<main><header><div><small>CREATOR WORKSPACE</small><h1 id="title">Build something great.</h1></div><div><span id="plan" class="pill">Guest</span> <button id="newTop" class="primary">＋ New project</button></div></header>
+<section id="guest"><div class="hero"><div><span class="badge">CREATOROS WEB</span><h2>Your creative workspace is ready.</h2><p>A production web edition for projects, media and the CreatorOS backend — no Flutter Web compiler required.</p><button id="start" class="primary big">Start creating</button></div><div class="orb">C<span>OS</span></div></div></section>
+<section id="app" class="hidden">
+<div id="home" class="view"><div class="stats"><article><small>Projects</small><b id="countProjects">0</b></article><article><small>Media assets</small><b id="countAssets">0</b></article><article><small>Plan</small><b id="countPlan">FREE</b></article></div><div class="head"><div><h3>Recent projects</h3><small>Saved in production database</small></div><button class="secondary" data-view="projects">View all</button></div><div id="recent" class="grid"></div></div>
+<div id="projects" class="view hidden"><div class="head"><div><h3>Projects</h3><small>Create and manage your work.</small></div><button id="newProject" class="primary">＋ New project</button></div><div id="all" class="grid"></div></div>
+<div id="media" class="view hidden"><div class="head"><div><h3>Media library</h3><small>Upload directly to production storage.</small></div><label class="primary upload">Upload media<input id="file" type="file" accept="video/*,audio/*,image/*"></label></div><div id="progress" class="progress hidden"><i></i></div><div id="assets"></div></div>
+</section></main></div>
+<div id="auth" class="modal hidden"><div class="modalbox"><button class="x" data-close="auth">×</button><div class="brand mini"><b>C</b><strong>CreatorOS</strong></div><div class="tabs"><button id="loginTab" class="active">Sign in</button><button id="regTab">Create account</button></div><form id="authForm"><label id="nameRow" class="hidden">Name<input id="name"></label><label>Email<input id="email" type="email" required></label><label>Password<input id="password" type="password" minlength="8" required></label><button class="primary full" id="authSubmit">Sign in</button><p id="authMsg"></p></form></div></div>
+<div id="projectModal" class="modal hidden"><div class="modalbox"><button class="x" data-close="project">×</button><span class="badge">NEW PROJECT</span><h3>Create a project</h3><form id="projectForm"><label>Name<input id="projectName" value="My CreatorOS Project" required></label><label>Type<select id="projectType"><option value="video">Video</option><option value="audio">Audio</option><option value="design">Design</option></select></label><button class="primary full">Create</button></form></div></div>
+<div id="toast"></div><script src="/app.js" defer></script>
+</body></html>
