@@ -30,6 +30,9 @@ RUN flutter pub get
 
 COPY flutter/ ./
 
+# Generate the missing Flutter Web platform files without replacing the app source.
+RUN flutter create --platforms web .
+
 RUN flutter build web --release
 
 WORKDIR /app
