@@ -13,7 +13,7 @@ const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024 
 const PRESIGN_TTL = Math.min(Number(process.env.S3_PRESIGN_TTL_SECONDS || 900), 3600);
 const DOWNLOAD_TTL = Math.min(Number(process.env.S3_DOWNLOAD_TTL_SECONDS || 900), 3600);
 const jwtSecret = process.env.CREATOROS_JWT_SECRET;
-const ownerEmail = String(process.env.CREATOROS_OWNER_EMAIL || 'saddammaridadi8@gmail.com').trim().toLowerCase();
+const ownerEmail = 'saddammaridadi8@gmail.com';
 if (!process.env.PGHOST) console.warn('PGHOST is not set.');
 if (!process.env.PGDATABASE) console.warn('PGDATABASE is not set.');
 if (!process.env.PGUSER) console.warn('PGUSER is not set.');
