@@ -6,9 +6,15 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import Stripe from 'stripe';
 
 const app = express();
-app.use(express.static('/app/web'));
+// Frontend is deployed independently from the production API.
 app.get('/', (req, res) => {
-  res.sendFile('index.html', { root: '/app/web' });
+  res.json({
+    service: 'CreatorOS API',
+    status: 'online',
+    frontend: 'separate-web-deployment',
+    health: '/health',
+    readiness: '/ready'
+  });
 });
 const PORT = Number(process.env.PRODUCTION_PORT || 8096);
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024 * 1024);
