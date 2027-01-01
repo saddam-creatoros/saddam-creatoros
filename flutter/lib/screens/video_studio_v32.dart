@@ -104,9 +104,9 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   }
 
   Future<void> importVideo() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.video, withData: true);
-    if (r == null || r.files.isEmpty) return;
-    final f = r.files.single;
+    final r = await FilePicker.pickFile(type: FileType.video);
+    if (r == null) return;
+    final f = r;
     setState(()=>status='Preparing ${f.name}…');
     try {
       final c = await createLocalVideoController(path: f.path, bytes: f.bytes);
@@ -128,9 +128,9 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   }
 
   Future<void> importAudio() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.audio,withData:true);
-    if (r == null || r.files.isEmpty) return;
-    final f=r.files.single; setState(()=>status='Uploading audio…');
+    final r = await FilePicker.pickFile(type: FileType.audio);
+    if (r == null) return;
+    final f=r; setState(()=>status='Uploading audio…');
     try{
       final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(f.bytes!, f.name);
       final id=DateTime.now().microsecondsSinceEpoch.toString();
@@ -178,7 +178,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       setState(() => status = 'Preparing download…');
       final bytes = await api.downloadOutput(url);
       final stamp = DateTime.now().millisecondsSinceEpoch;
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await FilePicker.saveFile(
         dialogTitle: 'Save CreatorOS export',
         fileName: '${_safeName(exportName)}_$stamp.mp4',
         bytes: Uint8List.fromList(bytes),
