@@ -6,34 +6,587 @@ import 'video_studio_v32.dart';
 import 'audio_studio_v57.dart';
 import 'mvp_status.dart';
 
-class CreatorHub extends StatefulWidget { const CreatorHub({super.key}); @override State<CreatorHub> createState()=>_CreatorHubState(); }
+class CreatorHub extends StatefulWidget {
+  const CreatorHub({super.key});
+  @override
+  State<CreatorHub> createState() => _CreatorHubState();
+}
 
-class _CreatorHubState extends State<CreatorHub>{
-  int nav=0;
-  final recent=[('Launch Campaign','Design','Today'),('Product Reel','Video','Yesterday'),('Podcast Intro','Audio','Dec 26'),('3D Product Mockup','3D','Dec 24')];
-  final templates=[('Social Post','1080 × 1080',Icons.photo_size_select_large),('Story','1080 × 1920',Icons.phone_android),('YouTube','1280 × 720',Icons.play_circle_outline),('Presentation','1920 × 1080',Icons.slideshow),('Poster','A4',Icons.article_outlined),('Logo','Vector',Icons.auto_awesome)];
-  @override Widget build(BuildContext context){
-    return Scaffold(backgroundColor:CreatorOSDesign.bg,body:Row(children:[_sidebar(),Expanded(child:_content())]));
+class _CreatorHubState extends State<CreatorHub> {
+  int nav = 0;
+
+  final recent = const [
+    ('YouTube Video Edit', 'Video', 'Today · 03:24', Icons.movie_creation_outlined),
+    ('Podcast Audio', 'Audio', 'Yesterday · 07:18', Icons.graphic_eq),
+    ('Forex Thumbnail', 'Design', '2 days ago', Icons.image_outlined),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final mobile = c.maxWidth < 760;
+        return Scaffold(
+          backgroundColor: CreatorOSDesign.bg,
+          body: SafeArea(
+            child: mobile
+                ? _mobileBody()
+                : Row(children: [
+                    _desktopSidebar(),
+                    Expanded(child: _content()),
+                  ]),
+          ),
+          bottomNavigationBar: mobile ? _mobileNav() : null,
+          floatingActionButton: mobile && nav == 0
+              ? _createFab()
+              : null,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerDocked,
+        );
+      },
+    );
   }
-  Widget _sidebar()=>Container(width:240,color:CreatorOSDesign.surface,child:SafeArea(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,22),child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:CreatorOSDesign.violet,borderRadius:12),child:const Icon(Icons.auto_awesome,color:Colors.white)),const SizedBox(width:10),const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('CreatorOS',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Create. Enhance. Share.',style:TextStyle(fontSize:10,color:CreatorOSDesign.muted))])])),
-    _nav(Icons.home_outlined,'Home',0),_nav(Icons.video_library_outlined,'Video Studio',1),_nav(Icons.graphic_eq,'Audio Studio',2),_nav(Icons.design_services_outlined,'Design Studio',3),_nav(Icons.view_in_ar_outlined,'3D Studio',4),_nav(Icons.auto_awesome,'AI Tools',5),
-    const Divider(height:28),_nav(Icons.folder_copy_outlined,'Projects',6),_nav(Icons.grid_view_outlined,'Templates',7),_nav(Icons.photo_library_outlined,'Assets',8),_nav(Icons.school_outlined,'Creator Academy',9),_nav(Icons.people_outline,'Community',10),_nav(Icons.verified_outlined,'MVP Readiness',11),
-    const Spacer(),Padding(padding:const EdgeInsets.all(16),child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff21163b),Color(0xff132c35)]),borderRadius:16,border:Border.all(color:CreatorOSDesign.border)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.workspace_premium,color:Color(0xfffbbf24)),SizedBox(height:8),Text('CreatorOS Pro',style:TextStyle(fontWeight:FontWeight.w800)),SizedBox(height:4),Text('Unlock 4K, premium assets and AI credits.',style:TextStyle(fontSize:11,color:CreatorOSDesign.muted)),SizedBox(height:10),Text('Upgrade',style:TextStyle(color:CreatorOSDesign.cyan,fontWeight:FontWeight.w700))]))),
-  ])));
-  Widget _nav(IconData icon,String label,int i){final active=nav==i;return Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:2),child:ListTile(selected:active,selectedTileColor:CreatorOSDesign.violet.withOpacity(.14),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),leading:Icon(icon,size:20,color:active?CreatorOSDesign.cyan:CreatorOSDesign.muted),title:Text(label,style:TextStyle(fontWeight:active?FontWeight.w800:FontWeight.w500)),onTap:(){setState(()=>nav=i);if(i==3)Navigator.push(context,MaterialPageRoute(builder:(_)=>const DesignStudio()));if(i==4)Navigator.push(context,MaterialPageRoute(builder:(_)=>const ThreeDStudio()));if(i==1)Navigator.push(context,MaterialPageRoute(builder:(_)=>const VideoStudioV32()));if(i==2)Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioStudioV57()));}});}
-  Widget _content(){if(nav==5)return _aiPage();if(nav==7)return _templatesPage();if(nav==8)return _assetsPage();if(nav==9)return _academyPage();if(nav==10)return _communityPage();if(nav==11)return const MvpStatusPage();if(nav==6)return _projectsPage();return _homePage();}
-  Widget _homePage()=>SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[_Top(),const SizedBox(height:28),_Hero(),const SizedBox(height:24),_SectionTitle('Quick Create','Start with the format you need'),const SizedBox(height:12),Wrap(spacing:12,runSpacing:12,children:templates.take(6).map((t)=>_quick(t)).toList()),const SizedBox(height:30),_SectionTitle('Your workspace','Pick up where you left off'),const SizedBox(height:12),_recentGrid(),const SizedBox(height:30),_SectionTitle('Creator toolkit','Everything in one place'),const SizedBox(height:12),_toolGrid()]));
-  Widget _Top()=>Row(children:[const Expanded(child:Text('Good evening, Creator 👋',style:TextStyle(fontSize:28,fontWeight:FontWeight.w900))),IconButton(onPressed:(){},icon:const Icon(Icons.notifications_none)),const SizedBox(width:8),CircleAvatar(backgroundColor:CreatorOSDesign.violet,child:const Text('C'))]);
-  Widget _Hero()=>Container(width:double.infinity,padding:const EdgeInsets.all(24),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xff251548),Color(0xff111b2a)]),borderRadius:24,border:Border.all(color:Color(0xff3c2d5f))),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Your creative workspace.',style:TextStyle(fontSize:30,fontWeight:FontWeight.w900)),const SizedBox(height:8),const Text('Design, edit video, clean audio, build 3D scenes and enhance content without leaving CreatorOS.',style:TextStyle(color:CreatorOSDesign.muted,height:1.5)),const SizedBox(height:18),Wrap(spacing:10,children:[FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DesignStudio())),icon:const Icon(Icons.add),label:const Text('Start creating')),OutlinedButton.icon(onPressed:()=>setState(()=>nav=5),icon:const Icon(Icons.auto_awesome),label:const Text('Explore AI')), OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const MvpStatusPage())),icon:const Icon(Icons.verified_outlined),label:const Text('MVP status'))])])),Container(width:190,height:150,decoration:BoxDecoration(borderRadius:22,gradient:const LinearGradient(colors:[CreatorOSDesign.violet,CreatorOSDesign.cyan]),boxShadow:[BoxShadow(color:CreatorOSDesign.violet.withOpacity(.25),blurRadius:40)]),child:const Icon(Icons.auto_awesome,size:70,color:Colors.white))]));
-  Widget _quick((String,String,IconData) t)=>InkWell(onTap:(){ if(t.$1=='Social Post'||t.$1=='Poster'||t.$1=='Logo'||t.$1=='Presentation'||t.$1=='Story') Navigator.push(context,MaterialPageRoute(builder:(_)=>const DesignStudio())); else if(t.$1=='YouTube') Navigator.push(context,MaterialPageRoute(builder:(_)=>const VideoStudioV32())); },child:Container(width:180,padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:16,border:Border.all(color:CreatorOSDesign.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(t.$3,color:CreatorOSDesign.cyan),const SizedBox(height:14),Text(t.$1,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(t.$2,style:const TextStyle(fontSize:11,color:CreatorOSDesign.muted))])));
-  Widget _recentGrid()=>Wrap(spacing:12,runSpacing:12,children:recent.map((r)=>Container(width:260,height:92,padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:16,border:Border.all(color:CreatorOSDesign.border)),child:Row(children:[Container(width:56,height:56,decoration:BoxDecoration(color:CreatorOSDesign.surface2,borderRadius:12),child:Icon(r.$2=='Video'?Icons.movie_creation_outlined:r.$2=='Audio'?Icons.graphic_eq:r.$2=='3D'?Icons.view_in_ar_outlined:Icons.design_services_outlined,color:CreatorOSDesign.violet)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text(r.$1,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),Text('${r.$2} • ${r.$3}',style:const TextStyle(fontSize:11,color:CreatorOSDesign.muted))]))]))).toList());
-  Widget _toolGrid()=>Wrap(spacing:12,runSpacing:12,children:[('Video editing',Icons.movie_filter),('Audio cleanup',Icons.record_voice_over),('Design',Icons.palette_outlined),('3D & motion',Icons.view_in_ar),('AI enhancement',Icons.auto_fix_high),('Captions & subtitles',Icons.closed_caption_outlined),('Background removal',Icons.layers_clear),('Brand Kit',Icons.branding_watermark),('Stock & assets',Icons.collections_outlined),('Export & share',Icons.ios_share)].map((x)=>Container(width:210,padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:16,border:Border.all(color:CreatorOSDesign.border)),child:Row(children:[Icon(x.$2,color:CreatorOSDesign.cyan),const SizedBox(width:10),Text(x.$1,style:const TextStyle(fontWeight:FontWeight.w700))])).toList());
-  Widget _aiPage()=>_page('AI Creative Hub','Select → AI → Preview → Apply',Icons.auto_awesome,[('Enhance Quality','Upscale, sharpen, denoise and improve lighting.',Icons.high_quality),('Clean Voice','Remove noise and improve speech clarity.',Icons.record_voice_over),('Auto Captions','Generate captions with Swahili + English support.',Icons.closed_caption),('Remove Background','Isolate people and products.',Icons.person_remove),('Improve Color','Balance exposure, contrast and color.',Icons.color_lens),('Translate','Prepare multilingual creator content.',Icons.translate),('Generate Image','Create visual concepts from prompts.',Icons.image_generation),('Smart Resize','Adapt one design for multiple platforms.',Icons.aspect_ratio)]);
-  Widget _templatesPage()=>_page('Template Library','Start faster with ready-to-edit formats',Icons.grid_view,[('TikTok / Reels','Vertical 9:16 creator templates.',Icons.video_collection),('YouTube','Thumbnails, intros and end screens.',Icons.play_circle_outline),('Instagram','Posts, stories and carousel layouts.',Icons.camera_alt_outlined),('Business','Ads, flyers, proposals and promos.',Icons.business_center_outlined),('Education','Lessons, slides and study visuals.',Icons.school_outlined),('Events','Invites, posters and announcements.',Icons.event)]);
-  Widget _assetsPage()=>_page('Asset Library','Keep your media, music, fonts and brand resources organized',Icons.photo_library_outlined,[('My uploads','Images, videos and audio.',Icons.upload_file),('Stock media','Reusable visual assets.',Icons.collections),('Music & SFX','Music beds and sound effects.',Icons.music_note),('Fonts','Your approved typefaces.',Icons.font_download),('Brand Kit','Colors, logos and brand rules.',Icons.branding_watermark),('Cloud projects','Assets linked to your projects.',Icons.cloud_outlined)]);
-  Widget _academyPage()=>_page('Creator Academy','Learn the workflow, not just the tools',Icons.school_outlined,[('Video editing','Cuts, pacing, transitions and export.',Icons.movie),('Design fundamentals','Typography, layout, color and hierarchy.',Icons.design_services),('Audio','Voice cleanup, EQ and mixing.',Icons.graphic_eq),('3D basics','Scenes, cameras, materials and lighting.',Icons.view_in_ar),('AI workflow','Use AI without losing creative control.',Icons.auto_awesome),('Growth','Packaging, consistency and content systems.',Icons.trending_up)]);
-  Widget _communityPage()=>_page('Creator Community','A place to discover, share and learn',Icons.people_outline,[('Showcase','Share finished work.',Icons.emoji_events_outlined),('Challenges','Creative prompts and competitions.',Icons.flag_outlined),('Collaboration','Find creators for projects.',Icons.handshake_outlined),('Feedback','Get useful critique from other creators.',Icons.forum_outlined),('Creator resources','Guides, presets and workflows.',Icons.menu_book_outlined),('Opportunities','Discover relevant creator work.',Icons.work_outline)]);
-  Widget _projectsPage()=>_page('Projects','Everything you are creating',Icons.folder_copy_outlined,[('All projects','Video, audio, design and 3D.',Icons.dashboard_outlined),('Recent','Continue your latest work.',Icons.history),('Favorites','Your most-used projects.',Icons.star_border),('Shared','Projects shared with collaborators.',Icons.share_outlined),('Archived','Older work kept safely.',Icons.archive_outlined),('Trash','Recently deleted projects.',Icons.delete_outline)]);
-  Widget _page(String title,String sub,IconData icon,List<(String,String,IconData)> cards)=>SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Container(width:52,height:52,decoration:BoxDecoration(color:CreatorOSDesign.violet.withOpacity(.16),borderRadius:16),child:Icon(icon,color:CreatorOSDesign.cyan,size:28)),const SizedBox(width:14),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),Text(sub,style:const TextStyle(color:CreatorOSDesign.muted))])]),const SizedBox(height:24),Wrap(spacing:14,runSpacing:14,children:cards.map((c)=>Container(width:300,height:145,padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:20,border:Border.all(color:CreatorOSDesign.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(c.$3,color:CreatorOSDesign.violet),const Spacer(),Text(c.$1,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:5),Text(c.$2,style:const TextStyle(fontSize:12,color:CreatorOSDesign.muted,height:1.35))]))).toList())]));
+
+  Widget _mobileBody() {
+    return _content(mobile: true);
+  }
+
+  Widget _mobileNav() {
+    return Container(
+      height: 76,
+      decoration: BoxDecoration(
+        color: const Color(0xff0c0d14),
+        border: Border(top: BorderSide(color: CreatorOSDesign.border)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _bottomItem(Icons.home_rounded, 'Home', 0),
+          _bottomItem(Icons.folder_outlined, 'Projects', 6),
+          const SizedBox(width: 64),
+          _bottomItem(Icons.auto_awesome, 'AI Tools', 5),
+          _bottomItem(Icons.person_outline_rounded, 'Profile', 12),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomItem(IconData icon, String label, int index) {
+    final active = nav == index;
+    return InkWell(
+      onTap: () => _setNav(index),
+      child: SizedBox(
+        width: 70,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 24,
+                color: active ? CreatorOSDesign.violet : CreatorOSDesign.muted),
+            const SizedBox(height: 4),
+            Text(label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                  color:
+                      active ? CreatorOSDesign.violet : CreatorOSDesign.muted,
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _createFab() {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          colors: [CreatorOSDesign.violet, Color(0xff8d4dff)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: CreatorOSDesign.violet.withOpacity(.45),
+            blurRadius: 22,
+            spreadRadius: 2,
+          )
+        ],
+      ),
+      child: FloatingActionButton(
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        onPressed: () => _openCreate(),
+        child: const Icon(Icons.add, size: 34),
+      ),
+    );
+  }
+
+  Widget _desktopSidebar() {
+    return Container(
+      width: 248,
+      color: CreatorOSDesign.surface,
+      child: Column(
+        children: [
+          _brand(padding: const EdgeInsets.fromLTRB(20, 20, 20, 24)),
+          _navTile(Icons.home_rounded, 'Home', 0),
+          _navTile(Icons.video_library_outlined, 'Video Studio', 1),
+          _navTile(Icons.graphic_eq, 'Audio Studio', 2),
+          _navTile(Icons.design_services_outlined, 'Design Studio', 3),
+          _navTile(Icons.auto_awesome, 'AI Tools', 5),
+          const SizedBox(height: 10),
+          const Divider(),
+          _navTile(Icons.folder_outlined, 'Projects', 6),
+          _navTile(Icons.grid_view_outlined, 'Templates', 7),
+          _navTile(Icons.photo_library_outlined, 'Assets', 8),
+          const Spacer(),
+          _navTile(Icons.person_outline_rounded, 'Profile', 12),
+          const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
+
+  Widget _brand({required EdgeInsets padding}) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [CreatorOSDesign.violet, Color(0xff7b35ff)],
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Center(
+              child: Text('C',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('CreatorOS',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              Text('Create. Enhance. Share.',
+                  style: TextStyle(fontSize: 10, color: CreatorOSDesign.muted)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _navTile(IconData icon, String label, int index) {
+    final active = nav == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        selected: active,
+        selectedTileColor: CreatorOSDesign.violet.withOpacity(.14),
+        leading: Icon(icon,
+            color: active ? CreatorOSDesign.violet : CreatorOSDesign.muted),
+        title: Text(label,
+            style: TextStyle(
+              fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+              color: Colors.white,
+            )),
+        onTap: () => _setNav(index),
+      ),
+    );
+  }
+
+  void _setNav(int index) {
+    if (index == 12) {
+      setState(() => nav = 12);
+      return;
+    }
+    if (index == 1) {
+      Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const VideoStudioV32()));
+      return;
+    }
+    if (index == 2) {
+      Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const AudioStudioV57()));
+      return;
+    }
+    if (index == 3) {
+      Navigator.push(
+          context, MaterialPageRoute(builder: (_) => const DesignStudio()));
+      return;
+    }
+    setState(() => nav = index);
+  }
+
+  Widget _content({bool mobile = false}) {
+    if (nav == 5) return _aiPage(mobile);
+    if (nav == 6) return _projectsPage(mobile);
+    if (nav == 7) return _templatesPage(mobile);
+    if (nav == 8) return _assetsPage(mobile);
+    if (nav == 12) return _profilePage(mobile);
+    return _homePage(mobile);
+  }
+
+  Widget _homePage(bool mobile) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(mobile ? 18 : 36, 22, mobile ? 18 : 36,
+          mobile ? 96 : 36),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _homeHeader(mobile),
+          const SizedBox(height: 26),
+          const Text('Welcome back,',
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+          const Text('Saddam 👋',
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('What do you want to create today?',
+              style: TextStyle(color: CreatorOSDesign.muted, fontSize: 15)),
+          const SizedBox(height: 24),
+          _studioGrid(mobile),
+          const SizedBox(height: 30),
+          _recentHeader(),
+          const SizedBox(height: 10),
+          ...recent.map(_recentItem),
+        ],
+      ),
+    );
+  }
+
+  Widget _homeHeader(bool mobile) {
+    return Row(
+      children: [
+        if (mobile)
+          _brand(padding: EdgeInsets.zero)
+        else
+          const Spacer(),
+        const Spacer(),
+        IconButton(
+          onPressed: () {},
+          icon: const Icon(Icons.notifications_none_rounded),
+        ),
+        const SizedBox(width: 4),
+        const CircleAvatar(
+          radius: 18,
+          backgroundColor: CreatorOSDesign.violet,
+          child: Text('S',
+              style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+        ),
+      ],
+    );
+  }
+
+  Widget _studioGrid(bool mobile) {
+    final cards = [
+      ('Video Studio', 'Edit, enhance, add effects\nand more', Icons.movie_creation_outlined,
+          [Color(0xff6d20ff), Color(0xff3c0d72)], 1),
+      ('Audio Studio', 'Record, clean, enhance\nand mix audio', Icons.graphic_eq,
+          [Color(0xff00bfe9), Color(0xff123e70)], 2),
+      ('Design Studio', 'Create graphics, thumbnails,\nposters and more', Icons.image_outlined,
+          [Color(0xffff7043), Color(0xff7c16df)], 3),
+      ('AI Tools', 'Powered by AI to enhance\nyour content', Icons.auto_awesome,
+          [Color(0xff00aeea), Color(0xff6418d9)], 5),
+    ];
+
+    return GridView.count(
+      crossAxisCount: mobile ? 2 : 4,
+      crossAxisSpacing: mobile ? 12 : 18,
+      mainAxisSpacing: mobile ? 12 : 18,
+      childAspectRatio: mobile ? .98 : 1.15,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: cards.map((x) => _studioCard(x, mobile)).toList(),
+    );
+  }
+
+  Widget _studioCard(
+      (String, String, IconData, List<Color>, int) x, bool mobile) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: () => _setNav(x.$5),
+      child: Container(
+        padding: EdgeInsets.all(mobile ? 15 : 20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: x.$4,
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withOpacity(.10)),
+          boxShadow: [
+            BoxShadow(
+              color: x.$4.first.withOpacity(.20),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            )
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(x.$3, size: mobile ? 36 : 42, color: Colors.white),
+            const Spacer(),
+            Text(x.$1,
+                style: TextStyle(
+                    fontSize: mobile ? 19 : 21, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 7),
+            Text(x.$2,
+                style: TextStyle(
+                    color: Colors.white.withOpacity(.78),
+                    height: 1.25,
+                    fontSize: mobile ? 11 : 12)),
+            const Spacer(),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Icon(Icons.arrow_forward_rounded,
+                  color: Colors.white.withOpacity(.9), size: 25),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _recentHeader() {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text('Recent Projects',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        ),
+        TextButton(
+          onPressed: () => setState(() => nav = 6),
+          child: const Text('See All →'),
+        ),
+      ],
+    );
+  }
+
+  Widget _recentItem(
+      (String, String, String, IconData) x) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: CreatorOSDesign.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: CreatorOSDesign.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 58,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xff26134e), Color(0xff16192a)],
+              ),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(x.$4, color: CreatorOSDesign.violet, size: 27),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(x.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(x.$3,
+                    style: const TextStyle(
+                        fontSize: 11, color: CreatorOSDesign.muted)),
+              ],
+            ),
+          ),
+          const Icon(Icons.more_vert, color: CreatorOSDesign.muted),
+        ],
+      ),
+    );
+  }
+
+  Widget _aiPage(bool mobile) => _simplePage(
+        'AI Tools',
+        'Enhance your content with CreatorOS AI.',
+        Icons.auto_awesome,
+        [
+          ('Improve Quality', 'Upscale and improve clarity.', Icons.hd),
+          ('Reduce Noise', 'Remove image and audio noise.', Icons.graphic_eq),
+          ('Sharpen', 'Restore detail and edge clarity.', Icons.blur_on),
+          ('Stabilize', 'Reduce camera shake.', Icons.crop_free),
+          ('Improve Lighting', 'Balance exposure and brightness.', Icons.wb_sunny_outlined),
+          ('Improve Color', 'Correct contrast and tone.', Icons.palette_outlined),
+        ],
+        mobile,
+      );
+
+  Widget _projectsPage(bool mobile) => _simplePage(
+        'Projects',
+        'Create and manage your work.',
+        Icons.folder_outlined,
+        [
+          ('All Projects', 'Video, audio, design and AI projects.', Icons.dashboard_outlined),
+          ('Recent', 'Continue your latest work.', Icons.history),
+          ('Favorites', 'Your most-used projects.', Icons.star_border),
+          ('Shared', 'Projects shared with collaborators.', Icons.share_outlined),
+        ],
+        mobile,
+      );
+
+  Widget _templatesPage(bool mobile) => _simplePage(
+        'Templates',
+        'Start faster with ready-to-edit formats.',
+        Icons.grid_view_outlined,
+        [
+          ('TikTok / Reels', 'Vertical creator templates.', Icons.video_collection),
+          ('YouTube', 'Thumbnails, intros and end screens.', Icons.play_circle_outline),
+          ('Instagram', 'Posts, stories and carousels.', Icons.camera_alt_outlined),
+          ('Business', 'Ads, flyers and promos.', Icons.business_center_outlined),
+        ],
+        mobile,
+      );
+
+  Widget _assetsPage(bool mobile) => _simplePage(
+        'Assets',
+        'Keep your media organized.',
+        Icons.photo_library_outlined,
+        [
+          ('My uploads', 'Images, videos and audio.', Icons.upload_file),
+          ('Stock media', 'Reusable visual assets.', Icons.collections),
+          ('Music & SFX', 'Music beds and sound effects.', Icons.music_note),
+          ('Brand Kit', 'Logos, colors and brand rules.', Icons.branding_watermark),
+        ],
+        mobile,
+      );
+
+  Widget _profilePage(bool mobile) => _simplePage(
+        'Profile',
+        'Manage your CreatorOS account.',
+        Icons.person_outline_rounded,
+        [
+          ('Account', 'Your profile and account details.', Icons.person_outline),
+          ('Plan', 'Manage your Free or Pro plan.', Icons.workspace_premium_outlined),
+          ('Settings', 'Preferences and app settings.', Icons.settings_outlined),
+          ('Security', 'Password and account security.', Icons.lock_outline),
+        ],
+        mobile,
+      );
+
+  Widget _simplePage(String title, String subtitle, IconData icon,
+      List<(String, String, IconData)> cards, bool mobile) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(mobile ? 18 : 36, 28, mobile ? 18 : 36, 96),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: CreatorOSDesign.violet.withOpacity(.16),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: CreatorOSDesign.violet),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 26, fontWeight: FontWeight.w900)),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            color: CreatorOSDesign.muted, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          GridView.count(
+            crossAxisCount: mobile ? 2 : 3,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: mobile ? 1.05 : 1.45,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: cards
+                .map((c) => Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: CreatorOSDesign.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: CreatorOSDesign.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(c.$3, color: CreatorOSDesign.violet, size: 28),
+                          const Spacer(),
+                          Text(c.$1,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 5),
+                          Text(c.$2,
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  color: CreatorOSDesign.muted,
+                                  height: 1.3)),
+                        ],
+                      ),
+                    ))
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openCreate() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: CreatorOSDesign.surface,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Create',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.video_library_outlined),
+                title: const Text('Video Project'),
+                onTap: () => _setNav(1),
+              ),
+              ListTile(
+                leading: const Icon(Icons.graphic_eq),
+                title: const Text('Audio Project'),
+                onTap: () => _setNav(2),
+              ),
+              ListTile(
+                leading: const Icon(Icons.design_services_outlined),
+                title: const Text('Design Project'),
+                onTap: () => _setNav(3),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
