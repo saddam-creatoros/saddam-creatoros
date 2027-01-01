@@ -26,8 +26,8 @@ class ProjectIO {
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
-    if (files == null || files.files.isEmpty) return null;
-    final bytes = await files.files.single.readAsBytes();
+    if (files.isEmpty) return null;
+    final bytes = await files.single.readAsBytes();
     return utf8.decode(bytes);
   }
 
