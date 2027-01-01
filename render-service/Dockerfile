@@ -15,7 +15,7 @@ ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
 RUN flutter config --enable-web \
     && flutter --version
 
-COPY flutter/pubspec.yaml flutter/pubspec.lock ./flutter/
+COPY flutter/pubspec.yaml flutter/pubspec.lock* ./flutter/
 WORKDIR /app/flutter
 
 RUN flutter pub get
