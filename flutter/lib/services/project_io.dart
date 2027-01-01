@@ -12,7 +12,7 @@ class ProjectIO {
 
   static Future<bool> saveToFile(EditorState editor, {String resolution='1080p', int fps=30, String quality='High', String format='mp4', String projectName='Untitled Project', String exportName='CreatorOS_Export'}) async {
     final raw = encode(editor, resolution: resolution, fps: fps, quality: quality, format: format, projectName: projectName, exportName: exportName);
-    final path = await FilePicker.platform.saveFile(
+    final path = await FilePicker.saveFile(
       fileName: 'creatoros_project.creatoros.json',
       bytes: Uint8List.fromList(utf8.encode(raw)),
       type: FileType.custom,
@@ -22,15 +22,13 @@ class ProjectIO {
   }
 
   static Future<String?> openFromFile() async {
-    final r = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json'],
-      withData: true,
     );
-    if (r == null || r.files.isEmpty) return null;
-    final f = r.files.single;
-    if (f.bytes != null) return utf8.decode(f.bytes!);
-    return null;
+    if (files.isEmpty) return null;
+    final bytes = await files.single.readAsBytes();
+    return utf8.decode(bytes);
   }
 
   static Future<void> autosave(EditorState editor, {String resolution='1080p', int fps=30, String quality='High', String format='mp4', String projectName='Untitled Project', String exportName='CreatorOS_Export'}) async {
