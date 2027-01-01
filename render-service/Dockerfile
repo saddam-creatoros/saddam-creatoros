@@ -11,6 +11,7 @@ RUN apt-get update \
 RUN git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git /opt/flutter
 
 ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
+ENV TAR_OPTIONS="--no-same-owner"
 
 RUN flutter config --enable-web \
     && flutter --version
