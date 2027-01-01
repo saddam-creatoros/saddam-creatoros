@@ -107,14 +107,15 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     final r = await FilePicker.pickFile(type: FileType.video);
     if (r == null) return;
     final f = r;
+    final bytes = await f.readAsBytes();
     setState(()=>status='Preparing ${f.name}…');
     try {
-      final c = await createLocalVideoController(path: f.path, bytes: f.bytes);
+      final c = await createLocalVideoController(path: f.path, bytes: bytes);
       final id=DateTime.now().microsecondsSinceEpoch.toString();
-      final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(f.bytes!, f.name);
+      final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(bytes, f.name);
       final clip=EditorClip(id:id,name:f.name,kind:TrackKind.video,sourceDuration:c.value.duration,sourcePath:remote);
       e.addClip(clip,'v1');
-      if (f.path != null) localFiles[id]=f.path!; else webFiles[id]=f.bytes!;
+      if (f.path != null) localFiles[id]=f.path!; else webFiles[id]=bytes;
       await controller?.dispose();
       controller=c;
       sync?.cancel();
@@ -130,9 +131,9 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   Future<void> importAudio() async {
     final r = await FilePicker.pickFile(type: FileType.audio);
     if (r == null) return;
-    final f=r; setState(()=>status='Uploading audio…');
+    final f=r; final bytes=await f.readAsBytes(); setState(()=>status='Uploading audio…');
     try{
-      final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(f.bytes!, f.name);
+      final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(bytes, f.name);
       final id=DateTime.now().microsecondsSinceEpoch.toString();
       final c=EditorClip(id:id,name:f.name,kind:TrackKind.audio,sourceDuration:const Duration(minutes:10),sourcePath:remote);
       e.addClip(c,'a1'); setState(()=>status='Audio added');
