@@ -1,5 +1,6 @@
 const S={token:localStorage.getItem('creatoros_token'),user:null,projects:[],assets:[],mode:'login'};const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 async function api(path,opt={}){const h={'Content-Type':'application/json',...(opt.headers||{})};if(S.token)h.Authorization='Bearer '+S.token;const r=await fetch(path,{...opt,headers:h});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d}
+const togglePassword=$('#togglePassword');if(togglePassword){togglePassword.addEventListener('click',()=>{const p=$('#password');const show=p.type==='password';p.type=show?'text':'password';togglePassword.textContent=show?'Hide':'Show';togglePassword.setAttribute('aria-label',show?'Hide password':'Show password');togglePassword.setAttribute('aria-pressed',String(show));});}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.remove('show'),2500)}
 function modal(id,on=true){$(id).classList.toggle('hidden',!on)}
 function view(v){$$('.view').forEach(x=>x.classList.add('hidden'));$('#'+v).classList.remove('hidden');$$('nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===v));$('#title').textContent={home:'Build something great.',projects:'Your projects.',media:'Your media library.'}[v]}
