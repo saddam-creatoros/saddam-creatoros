@@ -7,25 +7,24 @@ RUN apt-get update \
        ca-certificates curl git xz-utils unzip ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-# Flutter 3.50.4 — installed directly from official Flutter SDK archive
-RUN curl -fL \
-    https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz \
-    -o /tmp/flutter.tar.xz \
-    && tar -xf /tmp/flutter.tar.xz -C /opt \
-    && rm /tmp/flutter.tar.xz \
-    && git config --global --add safe.directory /opt/flutter
+# Install Flutter 3.50.4 directly from official Flutter Git repository
+RUN git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git /opt/flutter
 
 ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
 RUN flutter config --enable-web \
     && flutter --version
 
-COPY flutter/pubspec.yaml ./
-COPY flutter/pubspec.lock* ./
+COPY flutter/pubspec.yaml flutter/pubspec.lock ./flutter/
+WORKDIR /app/flutter
+
 RUN flutter pub get
 
 COPY flutter/ ./
-RUN flutter build web --release -v
+
+RUN flutter build web --release
+
+WORKDIR /app
 
 COPY render-service/package.json ./
 RUN npm install --omit=dev
