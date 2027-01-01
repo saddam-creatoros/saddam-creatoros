@@ -1,5 +1,6 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -122,4 +123,14 @@ app.get('/billing/entitlement',auth,requireDb,async(req,res)=>{const u=(await po
 app.post('/billing/checkout-session',auth,requireDb,async(req,res)=>{const priceId=process.env.STRIPE_PRO_PRICE_ID;if(!stripe||!priceId)return res.status(503).json({error:'PAYMENT_PROVIDER_NOT_CONFIGURED',provider:'stripe'});try{const u=(await pool.query('select id,email,name,stripe_customer_id from users where id=$1',[req.user.sub])).rows[0];let customer=u.stripe_customer_id;if(!customer){const c=await stripe.customers.create({email:u.email,name:u.name,metadata:{userId:u.id}});customer=c.id;await pool.query('update users set stripe_customer_id=$1,updated_at=now() where id=$2',[customer,u.id]);}const session=await stripe.checkout.sessions.create({mode:'subscription',customer,line_items:[{price:priceId,quantity:1}],success_url:process.env.BILLING_SUCCESS_URL,cancel_url:process.env.BILLING_CANCEL_URL,client_reference_id:req.user.sub,metadata:{userId:req.user.sub,product:'creatoros-pro'},subscription_data:{metadata:{userId:req.user.sub}}},{idempotencyKey:req.headers['idempotency-key']||undefined});res.status(201).json({provider:'stripe',checkoutUrl:session.url,sessionId:session.id});}catch(e){console.error(e);res.status(500).json({error:'CHECKOUT_FAILED'});}});
 
 app.use((err,req,res,next)=>{console.error(err);if(res.headersSent)return next(err);res.status(500).json({error:'INTERNAL_SERVER_ERROR'});});
-app.listen(PORT,()=>console.log(`CreatorOS production web+API listening on ${PORT}`));
+
+async function ensureSchema(){
+  if(!pool)return;
+  const schema=readFileSync(new URL('./schema-v63.sql',import.meta.url),'utf8');
+  await pool.query(schema);
+  console.log('CreatorOS database schema ready.');
+}
+
+ensureSchema()
+  .then(()=>app.listen(PORT,()=>console.log(`CreatorOS production web+API listening on ${PORT}`)))
+  .catch(error=>{console.error('Database schema initialization failed',error);process.exit(1);});
