@@ -25,7 +25,7 @@ COPY flutter/pubspec.lock* ./
 RUN flutter pub get
 
 COPY flutter/ ./
-RUN flutter build web --release
+RUN flutter build web --release -v
 
 COPY render-service/package.json ./
 RUN npm install --omit=dev
