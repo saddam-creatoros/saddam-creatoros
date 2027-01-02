@@ -137,6 +137,28 @@ class EditorState extends ChangeNotifier {
 
   void moveClipFromStart(String id,String targetTrack,Duration requested){final found=_findWithTrack(id);if(found==null)return;final src=found.$1,c=found.$2;final dst=tracks.firstWhere((t)=>t.id==targetTrack);if(src.locked||dst.locked)return;final start=snapStart(dst,requested,c.timelineDuration,id);if(src.id!=dst.id)src.clips.remove(c);c.start=start; if(!dst.clips.contains(c))dst.clips.add(c);_resolve(dst,c.id);selectedTrackId=dst.id;notifyListeners();}
   void beginMove(){checkpoint();}
+  void duplicateSelected(){
+    final f=_findWithTrack(selectedClipId);
+    if(f==null||f.$1.locked)return;
+    checkpoint();
+    final src=f.$1, original=f.$2;
+    final copy=original.clone()..id='${original.id}_copy_${DateTime.now().microsecondsSinceEpoch}'..name='${original.name} Copy'..start=original.end+const Duration(milliseconds:80);
+    src.clips.add(copy);
+    selectedClipId=copy.id;
+    selectedTrackId=src.id;
+    notifyListeners();
+  }
+  void nudgeSelected(Duration delta){
+    final f=_findWithTrack(selectedClipId);
+    if(f==null||f.$1.locked)return;
+    checkpoint();
+    final c=f.$2;
+    c.start=c.start+delta;
+    if(c.start<Duration.zero)c.start=Duration.zero;
+    notifyListeners();
+  }
+  void trimSelectedLeft(Duration delta)=>trimLeftBy(selectedClipId??'',delta);
+  void trimSelectedRight(Duration delta)=>trimRightBy(selectedClipId??'',delta);
   void _resolve(EditorTrack t,String moving){t.clips.sort((a,b)=>a.start.compareTo(b.start));for(var i=1;i<t.clips.length;i++){final prev=t.clips[i-1],cur=t.clips[i];if(cur.start<prev.end&&cur.id!=moving)cur.start=prev.end;}}
 
   void trimLeftBy(String id,Duration delta){final f=_findWithTrack(id);if(f==null||f.$1.locked)return;final c=f.$2;final sourceDelta=Duration(microseconds:(delta.inMicroseconds*c.speed).round());final next=c.trimIn+sourceDelta;if(next<Duration.zero||next>=c.trimOut)return;checkpoint();c.trimIn=next;c.start+=delta;if(c.start<Duration.zero)c.start=Duration.zero;notifyListeners();}
