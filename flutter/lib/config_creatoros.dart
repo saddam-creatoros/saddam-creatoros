@@ -6,4 +6,5 @@ class CreatorOSConfig {
   static const audioApi = 'http://localhost:8091';
   static const collaborationApi = 'http://localhost:8092';
   static const mvpApi = 'http://localhost:8095';
+  static const productionApi = 'https://saddam-creatoros.onrender.com';
 }
