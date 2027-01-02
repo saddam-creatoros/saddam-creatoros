@@ -324,10 +324,10 @@ Widget _hero(bool mobile) {
           style: TextStyle(fontSize: mobile ? 27 : 34, height: 1.08,
             fontWeight: FontWeight.w900, letterSpacing: -.7)),
         const SizedBox(height: 8),
-        const Text('What do you want to create today?',
+        const Text('Create something people will love.',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        const Text('Start with a simple goal. CreatorOS will guide you to the right tools.',
+        const Text('Choose an outcome, start from a ready-made direction, or open a professional studio. CreatorOS is designed for creators everywhere.',
           style: TextStyle(color: CreatorOSDesign.muted, fontSize: 13, height: 1.45)),
         const SizedBox(height: 18),
         Wrap(spacing: 10, runSpacing: 10, children: [
@@ -341,20 +341,38 @@ Widget _hero(bool mobile) {
 
   Widget _creationChoices(bool mobile) {
     final choices = [
-      ('Video', 'Create & edit videos', 'Trim, captions, music, effects and enhancement', Icons.movie_creation_outlined, 1),
-      ('Audio', 'Create & improve audio', 'Record, clean voice, mix music and export', Icons.graphic_eq, 2),
-      ('Design', 'Make graphics & visuals', 'Posters, thumbnails, flyers and social content', Icons.design_services_outlined, 3),
-      ('3D', 'Create in 3D', 'Build objects, scenes and 3D creative work', Icons.view_in_ar_outlined, 4),
-      ('AI', 'Create with AI', 'Generate, enhance and automate creative tasks', Icons.auto_awesome_outlined, 5),
+      ('Video', 'Videos people can watch', 'Reels • TikTok • YouTube • ads', Icons.movie_creation_outlined, 1),
+      ('Audio', 'Voice & music that sound clear', 'Podcasts • voiceovers • music • SFX', Icons.graphic_eq, 2),
+      ('Design', 'Visuals ready to publish', 'Thumbnails • posts • posters • brands', Icons.design_services_outlined, 3),
+      ('3D', 'Objects & scenes in 3D', 'Creative scenes • product concepts • objects', Icons.view_in_ar_outlined, 4),
+      ('AI', 'Enhance your content with AI', 'Video quality • audio cleanup • guided tools', Icons.auto_awesome_outlined, 5),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('What do you want to create?',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 5),
-        const Text('You do not need to know editing. Just choose what you want to make.',
-          style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12.5)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Start with what you want to make',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  SizedBox(height: 5),
+                  Text('No editing knowledge required. Pick an outcome and CreatorOS takes you to the right workspace.',
+                      style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12.5, height: 1.35)),
+                ],
+              ),
+            ),
+            if (!mobile)
+              TextButton.icon(
+                onPressed: _openCreate,
+                icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                label: const Text('See all options'),
+              ),
+          ],
+        ),
         const SizedBox(height: 14),
         GridView.builder(
           itemCount: choices.length,
@@ -364,41 +382,62 @@ Widget _hero(bool mobile) {
             crossAxisCount: mobile ? 2 : 5,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: mobile ? .92 : .78,
+            childAspectRatio: mobile ? .86 : .74,
           ),
           itemBuilder: (_, i) {
             final x = choices[i];
-            return InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => _openGuidedCreate(x.$1),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: CreatorOSDesign.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: CreatorOSDesign.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 48, height: 48,
-                      decoration: BoxDecoration(
-                        color: CreatorOSDesign.violet.withOpacity(.14),
-                        borderRadius: BorderRadius.circular(15),
+            return Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => _openGuidedCreate(x.$1),
+                child: Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: CreatorOSDesign.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: CreatorOSDesign.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: CreatorOSDesign.violet.withOpacity(.14),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(x.$4, color: CreatorOSDesign.violet, size: 23),
+                          ),
+                          const Spacer(),
+                          const Icon(Icons.arrow_outward_rounded,
+                              size: 17, color: CreatorOSDesign.muted),
+                        ],
                       ),
-                      child: Icon(x.$4, color: CreatorOSDesign.violet, size: 25),
-                    ),
-                    const Spacer(),
-                    Text(x.$1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 5),
-                    Text(x.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 5),
-                    Text(x.$3, maxLines: 3, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: CreatorOSDesign.muted, fontSize: 10.5, height: 1.3)),
-                    const SizedBox(height: 8),
-                    const Align(alignment: Alignment.bottomRight, child: Icon(Icons.arrow_forward_rounded, size: 19)),
-                  ],
+                      const Spacer(),
+                      Text(x.$1,
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 5),
+                      Text(x.$2,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w700,
+                              height: 1.25)),
+                      const SizedBox(height: 6),
+                      Text(x.$3,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: CreatorOSDesign.muted,
+                              fontSize: 10,
+                              height: 1.3)),
+                    ],
+                  ),
                 ),
               ),
             );
