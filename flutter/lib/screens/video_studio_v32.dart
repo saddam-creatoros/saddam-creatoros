@@ -47,9 +47,20 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   void initState() {
     super.initState();
     creationPreset = widget.creationPreset;
-    if (creationPreset != null) {
-      _applyCreationPreset(creationPreset!);
-    }
+    if (creationPreset != null) _applyCreationPreset(creationPreset!);
+    autosaveTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
+      try {
+        await ProjectIO.autosave(
+          e,
+          resolution: resolution,
+          fps: int.parse(fps),
+          quality: quality,
+          format: format,
+          projectName: projectName,
+          exportName: exportName,
+        );
+      } catch (_) {}
+    });
   }
 
   void _applyCreationPreset(String preset) {
@@ -135,13 +146,6 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   }
 
   @override void dispose(){ poll?.cancel(); sync?.cancel(); autosaveTimer?.cancel(); controller?.dispose(); e.dispose(); super.dispose(); }
-
-  @override void initState(){
-    super.initState();
-    autosaveTimer=Timer.periodic(const Duration(seconds:8), (_) async {
-      try { await ProjectIO.autosave(e, resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName); if(mounted) setState(()=>dirty=false); } catch (_) {}
-    });
-  }
 
   Future<void> importVideo() async {
     final r = await FilePicker.pickFile(type: FileType.video);
@@ -291,7 +295,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       child: Scaffold(
 
     backgroundColor:const Color(0xff09090b),
-    appBar:AppBar(backgroundColor:const Color(0xff111114),title:const Tooltip(message:'Professional Video Studio',child:Text('CreatorOS • Video Studio',style:TextStyle(fontWeight:FontWeight.w800))),actions:[
+    appBar:AppBar(backgroundColor:const Color(0xff111114),title:const Row(children:[const Tooltip(message:'Professional Video Studio',child:Text('CreatorOS • Video Studio',style:TextStyle(fontWeight:FontWeight.w800))),const SizedBox(width:8),if(dirty)const Tooltip(message:'Unsaved changes are protected by autosave',child:Icon(Icons.circle,size:8,color:Colors.amber))]),actions:[
       IconButton(tooltip:'Undo',onPressed:()=>setState(()=>e.undo()),icon:const Icon(Icons.undo)),IconButton(tooltip:'Redo',onPressed:()=>setState(()=>e.redo()),icon:const Icon(Icons.redo)),IconButton(tooltip:'Search tools',onPressed:_showToolSearch,icon:const Icon(Icons.search_rounded)),IconButton(tooltip:'Open project',onPressed:openProject,icon:const Icon(Icons.folder_open_outlined)),IconButton(tooltip:'Recover autosave',onPressed:restoreAutosave,icon:const Icon(Icons.restore)),IconButton(tooltip:'Project name',onPressed:configureProjectName,icon:const Icon(Icons.drive_file_rename_outline)),IconButton(tooltip:'Save project',onPressed:saveProject,icon:const Icon(Icons.save_outlined)),
       PopupMenuButton<String>(initialValue:resolution,onSelected:(v)=>setState(()=>resolution=v),itemBuilder:(_)=>['720p','1080p','4K'].map((v)=>PopupMenuItem(value:v,child:Text(v))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text(resolution))),
       PopupMenuButton<String>(initialValue:format,onSelected:(v)=>setState(()=>format=v),itemBuilder:(_)=>['MP4'].map((v)=>PopupMenuItem(value:v,child:Text(v))).toList(),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Text(format))),
@@ -320,7 +324,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   );
   Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
 
-  Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Import video to start',style:TextStyle(color:Colors.white54,fontSize:18))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
+  Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Start with your footage',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('Import a video, then trim, caption, enhance and export.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:12)),const SizedBox(height:12),FilledButton.icon(onPressed:importVideo,icon:const Icon(Icons.video_file_outlined),label:const Text('Import video'))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
   Widget _round(IconData i,VoidCallback f)=>Material(color:Colors.white12,borderRadius:BorderRadius.circular(30),child:InkWell(onTap:f,borderRadius:BorderRadius.circular(30),child:Padding(padding:const EdgeInsets.all(10),child:Icon(i,color:Colors.white))));
 
   Widget _inspector()=>Container(width:300,color:const Color(0xff111114),padding:const EdgeInsets.all(14),child:AnimatedBuilder(animation:e,builder:(_,__) {final c=e.selectedClip;if(c==null)return const Center(child:Text('Select a clip'));return ListView(children:[const Text('Inspector',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800)),const SizedBox(height:14),Text(c.name,style:const TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:14),
