@@ -1,0 +1,88 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+enum CreatorOSFileType { image, video, audio, project, other }
+
+class CreatorOSDeviceFile {
+  final String id;
+  final String name;
+  final String extension;
+  final Uint8List bytes;
+  final CreatorOSFileType type;
+
+  const CreatorOSDeviceFile({
+    required this.id,
+    required this.name,
+    required this.extension,
+    required this.bytes,
+    required this.type,
+  });
+
+  int get sizeBytes => bytes.length;
+}
+
+class DeviceFileService {
+  static CreatorOSFileType classify(String name) {
+    final ext = name.split('.').last.toLowerCase();
+    if ({'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'}.contains(ext)) return CreatorOSFileType.image;
+    if ({'mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi'}.contains(ext)) return CreatorOSFileType.video;
+    if ({'mp3', 'wav', 'm4a', 'aac', 'flac', 'ogg', 'opus'}.contains(ext)) return CreatorOSFileType.audio;
+    if ({'creatoros', 'json'}.contains(ext)) return CreatorOSFileType.project;
+    return CreatorOSFileType.other;
+  }
+
+  static Future<List<CreatorOSDeviceFile>> pickFiles({
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    bool allowMultiple = true,
+  }) async {
+    final result = await FilePicker.pickFiles(type: type, allowedExtensions: allowedExtensions, allowMultiple: allowMultiple, withData: true);
+    if (result == null) return const [];
+    final files = <CreatorOSDeviceFile>[];
+    for (final file in result.files) {
+      final bytes = file.bytes ?? await file.readAsBytes();
+      files.add(CreatorOSDeviceFile(id: '${DateTime.now().microsecondsSinceEpoch}_${file.name}', name: file.name, extension: file.extension ?? '', bytes: bytes, type: classify(file.name)));
+    }
+    return files;
+  }
+
+  static Future<List<CreatorOSDeviceFile>> pickMedia({bool allowMultiple = true}) => pickFiles(type: FileType.media, allowMultiple: allowMultiple);
+  static Future<List<CreatorOSDeviceFile>> pickImages({bool allowMultiple = true}) => pickFiles(type: FileType.image, allowMultiple: allowMultiple);
+  static Future<List<CreatorOSDeviceFile>> pickAudio({bool allowMultiple = true}) => pickFiles(type: FileType.audio, allowMultiple: allowMultiple);
+
+  static Future<String?> saveBytes({required Uint8List bytes, required String fileName, FileType type = FileType.any, List<String>? allowedExtensions}) =>
+      FilePicker.saveFile(fileName: fileName, bytes: bytes, type: type, allowedExtensions: allowedExtensions);
+
+  static Future<bool> copyShareLink(String link) async {
+    if (link.trim().isEmpty) return false;
+    await Clipboard.setData(ClipboardData(text: link.trim()));
+    return true;
+  }
+
+  static Future<ShareResult> shareLink(String link, {String? title, String? text}) {
+    final body = text == null || text.trim().isEmpty ? link : '${text.trim()}\n\n$link';
+    return SharePlus.instance.share(ShareParams(title: title, text: body));
+  }
+
+  static Future<ShareResult> shareFile(CreatorOSDeviceFile file, {String? text, String? title}) =>
+      SharePlus.instance.share(ShareParams(title: title ?? file.name, text: text, files: [XFile.fromData(file.bytes, name: file.name, mimeType: _mimeFor(file.extension))]));
+
+  static String _mimeFor(String extension) {
+    switch (extension.toLowerCase()) {
+      case 'png': return 'image/png';
+      case 'jpg':
+      case 'jpeg': return 'image/jpeg';
+      case 'webp': return 'image/webp';
+      case 'gif': return 'image/gif';
+      case 'mp4': return 'video/mp4';
+      case 'mov': return 'video/quicktime';
+      case 'mp3': return 'audio/mpeg';
+      case 'wav': return 'audio/wav';
+      case 'm4a': return 'audio/mp4';
+      default: return 'application/octet-stream';
+    }
+  }
+}
