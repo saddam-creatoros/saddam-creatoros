@@ -23,6 +23,7 @@ class CreatorOSProductionApiV63 {
   Future<Map<String,dynamic>> checkout()=>_post('/billing/checkout-session',{});
   Future<Map<String,dynamic>> enhanceVideo(String assetId,{bool lighting=false}) =>
       _post('/jobs/ai/enhance', {'assetId':assetId,'enhancement':{'lighting':lighting}});
+  Future<Map<String,dynamic>> cleanAudio(String assetId) => _post('/jobs/audio/clean', {'assetId':assetId});
   Future<Map<String,dynamic>> job(String id)=>_get('/jobs/$id');
   Future<void> cancelJob(String id) async { await _delete('/jobs/$id'); }
 
