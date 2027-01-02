@@ -8,6 +8,26 @@ CreatorOS already contains substantial editor foundations in Flutter, but the cu
 
 Therefore this audit does NOT mark a feature Implemented merely because a UI/model exists.
 
+## V67 Creative Studio pass — 2027-01-02
+
+This pass audited the current Video Studio, Design Studio and shared editor state and added real local editing commands/controls without marking backend-only capabilities as complete.
+
+### Implemented in this pass
+- Video: professional Tool Center grouped by Edit, Trim & Move, Motion & Look, Workflow and Delivery.
+- Video: duplicate selected clip, nudge selected clip, 100 ms trim-left/trim-right commands.
+- Video: expanded transition choices in the inspector and blend-mode/rotation controls.
+- Design: persisted line-height typography control.
+- Design: text alignment controls and case transforms.
+- Design: image horizontal/vertical flip controls with real canvas rendering.
+- Design: Smart Tool Center for text, elements, assets, templates, brand kit, components, 3D and export.
+- Mobile auth/API default: non-web auth now targets the canonical production service instead of localhost.
+- Syntax sanity pass: updated Dart files were checked for balanced delimiters after the edits.
+
+### Still intentionally not marked complete
+- Video AI object masking/tracking, multicam, proxy/optimized media, transcription, HSL/curves/LUT pipeline, chroma key, stabilization, optical-flow interpolation, and production render integration still require end-to-end engine verification.
+- Design artboards/pages, pen/path node editing, boolean operations, brush/heal/clone, advanced photo adjustments, RAW pipeline, generative fill/remove/relight and multi-artboard export still require implementation.
+- Flutter SDK compilation and device smoke tests are still required before these changes can be called production-verified.
+
 ## Status rules
 
 - IMPLEMENTED: real user action + underlying engine + persistence + preview/output path verified in code.
