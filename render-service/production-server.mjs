@@ -445,7 +445,7 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
         const local=new Map();
         for(const [id,a] of assets){const tmp=await downloadAssetToTemp(a);temps.push(tmp);local.set(id,tmp.input);}
         const audibleTracks=tracks.filter(t=>!t.muted),hasSolo=audibleTracks.some(t=>t.solo),activeTracks=hasSolo?audibleTracks.filter(t=>t.solo):audibleTracks;
-        const filters=[],labels=[];let clipIndex=0;
+        const filters=[],labels=[],duckTargets=[],voiceLabels=[];let clipIndex=0;
         const assetList=[...assets.keys()];
         for(const t of activeTracks){
           const trackGain=Math.max(0,Math.min(2,Number(t.volume??1))),bus=String(t.bus||'Master');
@@ -486,12 +486,22 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
             if(Number(c.fadeIn??0)>.01)f+=',afade=t=in:st=0:d='+Math.min(10,Number(c.fadeIn)).toFixed(3);
             if(Number(c.fadeOut??0)>.01){const clipDur=Math.max(.01,(tout-tin)/speed);f+=',afade=t=out:st='+Math.max(0,clipDur-Number(c.fadeOut)).toFixed(3)+':d='+Math.min(10,Number(c.fadeOut)).toFixed(3);}
             if(start>0){const d=Math.round(start*1000);f+=',adelay='+d+'|'+d;}
-            f+='['+label+']';filters.push(f);labels.push(label);
+            f+='['+label+']';filters.push(f);labels.push(label);if(bus==='Voice')voiceLabels.push(label);else if(Number(t.ducking??0)>.001)duckTargets.push({label,amount:Math.max(0,Math.min(1,Number(t.ducking??0)))});
           }
         }
         if(!labels.length)throw new Error('NO_AUDIBLE_CLIPS');
+        const mixLabels=labels.slice();
+        if(voiceLabels.length&&duckTargets.length){
+          filters.push(voiceLabels.map(x=>'['+x+']').join('')+',amix=inputs='+voiceLabels.length+':duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[ducksc]');
+          let duckIndex=0;
+          for(const target of duckTargets){
+            const ratio=(1+target.amount*19).toFixed(3),out='ducked'+duckIndex++;
+            filters.push('['+target.label+'][ducksc]sidechaincompress=threshold=0.1:ratio='+ratio+':attack=15:release=250:makeup=1:detection=rms:link=average['+out+']');
+            const at=mixLabels.indexOf(target.label);if(at>=0)mixLabels[at]=out;
+          }
+        }
         const D=Math.max(.25,...activeTracks.flatMap(t=>(Array.isArray(t.clips)?t.clips:[])).map(c=>Number(c.start||0)+Math.max(.01,(Number(c.trimOut??60)-Number(c.trimIn??0))/Math.max(.25,Number(c.speed??1)))));
-        filters.push(labels.map(x=>'['+x+']').join('')+',amix=inputs='+labels.length+':duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]');
+        filters.push(mixLabels.map(x=>'['+x+']').join('')+',amix=inputs='+mixLabels.length+':duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]');
         const masterGain=Math.max(0,Math.min(2,Number(body.masterGain??1)));if(Math.abs(masterGain-1)>.001)filters.push('[aout]volume='+masterGain.toFixed(5)+'[mastergain]');else filters.push('[aout]anull[mastergain]');
         if(body.masteringEnabled!==false){
           const limiter=Math.max(0,Math.min(1,Number(body.masterLimiter??.15)));
