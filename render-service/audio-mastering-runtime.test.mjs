@@ -29,8 +29,10 @@ function measure(path) {
   ], { encoding: 'utf8' });
   assert.equal(proc.status, 0, proc.stderr);
   const out = String(proc.stderr || '') + String(proc.stdout || '');
-  const integrated = out.match(/I:\s+(-?\d+(?:\.\d+)?)\s+LUFS/);
-  const truePeakMatch = out.match(/Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS/);
+  const integratedMatches = [...out.matchAll(/I:\s+(-?\d+(?:\.\d+)?)\s+LUFS/g)];
+  const integrated = integratedMatches.length ? integratedMatches[integratedMatches.length - 1] : null;
+  const truePeakMatches = [...out.matchAll(/Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS/g)];
+  const truePeakMatch = truePeakMatches.length ? truePeakMatches[truePeakMatches.length - 1] : null;
   return {
     lufs: integrated ? Number(integrated[1]) : null,
     truePeak: truePeakMatch ? Number(truePeakMatch[1]) : null,
