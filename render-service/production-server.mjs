@@ -144,7 +144,7 @@ function runFfmpeg(args, jobId, durationSeconds=0) {
     const p = spawn('ffmpeg', ['-y','-progress','pipe:1','-nostats',...args], {stdio:['ignore','pipe','pipe']});
     let stderr='', lastProgress=0;
     p.stdout.on('data', d => {
-      const lines=d.toString().split(/\\r?\\n/);
+      const lines=d.toString().split(/\r?\n/);
       for(const line of lines){
         if(!line.startsWith('out_time_ms=')) continue;
         const ms=Number(line.slice(12)); if(!Number.isFinite(ms)||!durationSeconds) continue;
