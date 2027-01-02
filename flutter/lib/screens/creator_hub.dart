@@ -524,10 +524,10 @@ Widget _hero(bool mobile) {
 
   Widget _aiPage(bool mobile) {
     final actions = [
-      ('Improve video quality', 'Open Video Studio enhancement workflow.', Icons.hd, true, () {
+      ('Improve video quality', 'Open the real Video Studio quality workflow.', Icons.hd, true, () {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoStudioV32(creationPreset: 'Improve video quality')));
       }),
-      ('Clean audio', 'Open Audio Studio cleanup workflow.', Icons.graphic_eq, true, () {
+      ('Clean audio', 'Open the real Audio Studio cleanup workflow.', Icons.graphic_eq, true, () {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const AudioStudioV57(creationPreset: 'Clean a recording')));
       }),
       ('Generate / assistant AI', 'Requires an AI backend connection that is not connected in V66.', Icons.auto_awesome_outlined, false, null),
@@ -541,13 +541,13 @@ Widget _hero(bool mobile) {
           const SizedBox(width: 13),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('AI Tools', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-            Text('Only connected AI workflows are presented as ready.', style: TextStyle(color: CreatorOSDesign.muted, fontSize: 13)),
+            Text('Only real CreatorOS workflows are presented as ready; generative AI remains unconnected.', style: TextStyle(color: CreatorOSDesign.muted, fontSize: 13)),
           ])),
         ]),
         const SizedBox(height: 18),
         Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: CreatorOSDesign.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: CreatorOSDesign.border)), child: const Row(children: [
           Icon(Icons.verified_outlined, color: Colors.greenAccent, size: 20), SizedBox(width: 10),
-          Expanded(child: Text('Connected now: video enhancement entry and audio cleanup entry. Generative AI actions remain explicitly marked as not connected.', style: TextStyle(fontSize: 12.5, height: 1.35))),
+          Expanded(child: Text('Available now: video quality and audio cleanup workflows. Generative AI actions remain explicitly marked as not connected.', style: TextStyle(fontSize: 12.5, height: 1.35))),
         ])),
         const SizedBox(height: 18),
         GridView.builder(
