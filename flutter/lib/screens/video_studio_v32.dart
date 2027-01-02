@@ -723,7 +723,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       _tool(Icons.tune,'Tools',_showToolCenter),
       _tool(Icons.auto_fix_high,'AI Enhance',_runAiEnhancement),
       _tool(Icons.tune,'Snap',()=>setState(()=>e.toggleSnapping())),
-      _tool(Icons.swap_horiz,'Ripple',()=>setState(()=>e.toggleRipple())),
+      _tool(Icons.swap_horiz,e.rippleMode?'Ripple ON':'Ripple',_toggleRippleWithExplanation),
       const Spacer(),
       _tool(Icons.aspect_ratio,'Safe area',()=>setState(()=>showSafe=!showSafe)),
     ]),
@@ -791,6 +791,16 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Start with your footage',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('Import a video, then trim, caption, enhance and export.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:12)),const SizedBox(height:12),FilledButton.icon(onPressed:importVideo,icon:const Icon(Icons.video_file_outlined),label:const Text('Import video'))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
   Widget _round(IconData i,VoidCallback f)=>Material(color:Colors.white12,borderRadius:BorderRadius.circular(30),child:InkWell(onTap:f,borderRadius:BorderRadius.circular(30),child:Padding(padding:const EdgeInsets.all(10),child:Icon(i,color:Colors.white))));
 
+  void _toggleRippleWithExplanation(){
+    e.toggleRipple();
+    setState(()=>dirty=true);
+    _snack(
+      e.rippleMode
+        ? 'Ripple ON • deleting a section moves later clips together across the timeline.'
+        : 'Ripple OFF • deleting a clip leaves later clips where they are.',
+    );
+  }
+
   void _toggleLinkedMedia(){
     final c=e.selectedClip;
     if(c==null){_snack('Select a video or audio clip first');return;}
@@ -848,7 +858,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       (name:'Keep video and audio together',group:'Audio',description:'Link the nearest video and audio clips so moving, trimming, splitting and speed changes stay synchronized',icon:Icons.link,run:_toggleLinkedMedia),
 
       (name:'Toggle snapping',group:'Workflow',description:'Snap clips to useful timeline positions',icon:Icons.grid_3x3,run:()=>e.toggleSnapping()),
-      (name:'Toggle ripple editing',group:'Workflow',description:'Keep later clips moving with edits',icon:Icons.swap_horiz,run:()=>e.toggleRipple()),
+      (name:'Toggle ripple editing',group:'Workflow',description:'When you delete a section, move later clips together across the timeline',icon:Icons.swap_horiz,run:_toggleRippleWithExplanation),
       (name:'Save project',group:'Project',description:'Save the editable CreatorOS project file',icon:Icons.save_outlined,run:saveProject),
       (name:'Recover autosave',group:'Project',description:'Restore the latest local recovery snapshot',icon:Icons.restore,run:restoreAutosave),
       (name:'Export / render',group:'Delivery',description:'Validate, render and prepare the final video',icon:Icons.file_upload_outlined,run:render),
@@ -876,7 +886,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
           _toolGroup('EDIT',Icons.content_cut,[_sheetAction(ctx,'Split at playhead',Icons.content_cut,()=>e.splitSelected()),_sheetAction(ctx,'Duplicate selected',Icons.copy_outlined,()=>e.duplicateSelected()),_sheetAction(ctx,'Delete selected',Icons.delete_outline,()=>e.deleteSelected()),_sheetAction(ctx,'Undo',Icons.undo,()=>e.undo()),_sheetAction(ctx,'Redo',Icons.redo,()=>e.redo())]),
           _toolGroup('TRIM & MOVE',Icons.open_with,[_sheetAction(ctx,'Trim 0.1s from left',Icons.first_page,()=>e.trimSelectedLeft(const Duration(milliseconds:100))),_sheetAction(ctx,'Trim 0.1s from right',Icons.last_page,()=>e.trimSelectedRight(const Duration(milliseconds:100))),_sheetAction(ctx,'Move left 0.1s',Icons.keyboard_arrow_left,()=>e.nudgeSelected(const Duration(milliseconds:-100))),_sheetAction(ctx,'Move right 0.1s',Icons.keyboard_arrow_right,()=>e.nudgeSelected(const Duration(milliseconds:100)))]),
           _toolGroup('MOTION & LOOK',Icons.auto_awesome_motion,[_sheetAction(ctx,'Keyframe position',Icons.my_location,()=>e.toggleKeyframe('x')),_sheetAction(ctx,'Keyframe scale',Icons.zoom_in,()=>e.toggleKeyframe('scale')),_sheetAction(ctx,'Keyframe opacity',Icons.opacity,()=>e.toggleKeyframe('opacity')),_sheetAction(ctx,'Keyframe rotation',Icons.rotate_right,()=>e.toggleKeyframe('rotation')),_sheetAction(ctx,'Mute / unmute',Icons.volume_off,()=>e.toggleMute())]),
-          _toolGroup('AUDIO & WORKFLOW',Icons.audiotrack,[_sheetAction(ctx,'Audio workflow',Icons.audiotrack,_showAudioWorkflow),_sheetAction(ctx,'Extract audio',Icons.call_split,_extractAudioFromSelectedVideo),_sheetAction(ctx,'Keep video + audio together',Icons.link,_toggleLinkedMedia),_sheetAction(ctx,'Remove original sound',Icons.volume_off,_removeOriginalVideoSound),_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,()=>e.toggleRipple()),_sheetAction(ctx,'Text & Captions',Icons.subtitles,_showCaptionWorkflow)]),
+          _toolGroup('AUDIO & WORKFLOW',Icons.audiotrack,[_sheetAction(ctx,'Audio workflow',Icons.audiotrack,_showAudioWorkflow),_sheetAction(ctx,'Extract audio',Icons.call_split,_extractAudioFromSelectedVideo),_sheetAction(ctx,'Keep video + audio together',Icons.link,_toggleLinkedMedia),_sheetAction(ctx,'Remove original sound',Icons.volume_off,_removeOriginalVideoSound),_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,_toggleRippleWithExplanation),_sheetAction(ctx,'Text & Captions',Icons.subtitles,_showCaptionWorkflow)]),
           _toolGroup('DELIVERY',Icons.ios_share,[_sheetAction(ctx,'Export / render',Icons.file_upload_outlined,render),_sheetAction(ctx,'Recover autosave',Icons.restore,restoreAutosave),_sheetAction(ctx,'Save project',Icons.save_outlined,saveProject)]),
           const SizedBox(height:8),
           const Text('AI masking, tracking, multicam, transcription, proxy generation and production enhancement remain backend-engine requirements and are not presented as fake completed tools.',style:TextStyle(color:Colors.white38,fontSize:11)),
