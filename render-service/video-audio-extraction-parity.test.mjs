@@ -20,7 +20,7 @@ const checks = [
   ['audio workflow is discoverable without search knowledge', studio.includes("Audio for your video") && studio.includes('Extract audio from video') && studio.includes('Replace video sound') && studio.includes('Remove original sound')],
   ['replace workflow places chosen audio at video start', studio.includes('_replaceSelectedVideoAudio') && studio.includes("start:video.start")],
   ['remove sound keeps picture', studio.includes('_removeOriginalVideoSound') && studio.includes('e.setVolume(0)')],
-  ['audio imports use resolved duration instead of fixed ten minutes', studio.includes('Future<double> _resolveAudioDuration') && !studio.includes("sourceDuration:const Duration(minutes:10)")],
+  ['audio imports use resolved duration instead of fixed ten minutes', studio.includes('Future<double> _resolveAudioDuration(String sourcePath,{String? localPath})') && !studio.includes("sourceDuration:const Duration(minutes:10)")],
   ['timeline supports exact insertion position', editor.includes('void addClipAt(EditorClip c,String trackId,Duration start)')],
   ['production render uses correct WAV mime for extracted audio', studio.includes("lowerName.endsWith('.wav')?'audio/wav'")],
 ];
