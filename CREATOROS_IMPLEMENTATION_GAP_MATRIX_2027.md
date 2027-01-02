@@ -52,9 +52,9 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Global transactional Undo/Redo | MISSING | No unified command bus/history service covering Video + Audio + Design + 3D + settings. |
 | Redo contract | PARTIAL | Local editor redo exists; global transaction contract is not implemented. |
 | Audio studio | PARTIAL | Advanced data model/UI exists, including buses, effects, automation and monitoring fields. |
-| Audio production engine | BROKEN/INTEGRATION GAP | AudioApiV52 points to legacy 8091 service; current production-server.mjs does not expose those audio routes. |
+| Audio production engine | CONNECTED / PARTIAL | Audio Studio now has a production `/jobs/audio/clean` path with authenticated asset upload, FFmpeg denoise/filter/loudness processing, job polling and cleaned-clip reinsertion. Full production mixdown/mastering still uses the existing AudioApiV52 path and needs unification. |
 | Video render engine | BROKEN/INTEGRATION GAP | RenderApi points to legacy 8090 routes; current production-server.mjs does not expose /render, /jobs or /preflight. |
-| FFmpeg production integration | BROKEN/INTEGRATION GAP | FFmpeg is installed in deployment image, but current 8096 production server does not expose the render pipeline. |
+| FFmpeg production integration | PARTIAL / SPLIT | The 8096 service now runs real video AI enhancement and audio-clean jobs. Full project rendering still uses the mature legacy RenderApi project compositor; migration requires an equivalent production project-render route and should not be replaced blindly. |
 | AI enhancement | CONNECTED / PARTIAL | Production API exposes authenticated FFmpeg-based AI enhancement jobs; Video Studio now uploads the selected clip, starts the production job, polls progress, downloads the result, and adds the enhanced clip back into the real timeline. Advanced model-based upscaling/stabilization remains a future engine upgrade. |
 | AI Creative Hub | MISSING | No production AI orchestration surface found in current 8096 server. |
 | Capture/recording | PARTIAL | Audio recording dependency and recorder exist; unified camera/screen/guest capture workflow is not connected to production. |
@@ -89,8 +89,8 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 ## Release blockers
 
 1. Unify the production processing architecture under the 8096 service.
-2. Connect video rendering to the production API and FFmpeg job system.
-3. Connect Audio Studio to production audio processing.
+2. Build a production project-render route compatible with the existing timeline schema before migrating Video Studio export.
+3. Connect remaining Audio Studio mixdown/mastering paths to the production job system.
 4. Build a global command/history architecture for true cross-studio Undo/Redo.
 5. Connect AI jobs to authenticated storage + project state + progress/cancel/retry.
 6. Replace decorative/simple Home cards for features that are not yet wired.
@@ -108,6 +108,8 @@ No feature is considered complete until its UI, engine, persistence, preview and
 ## Next implementation order
 
 P0-A: Production processing unification
+
+> Current progress: video AI enhancement and production audio cleaning are connected; project render and full audio mixdown remain migration work.
 P0-B: Global Undo/Redo + command system
 P0-C: Video render/compositor integration
 P0-D: Audio engine integration
