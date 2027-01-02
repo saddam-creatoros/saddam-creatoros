@@ -72,7 +72,7 @@ class EditorClip {
     'startUs': start.inMicroseconds, 'trimInUs': trimIn.inMicroseconds,
     'trimOutUs': trimOut.inMicroseconds, 'speed': speed, 'muted': muted,
     'linkedClipId': linkedClipId, 'sourcePath': sourcePath, 'text': text, 'fontSize': fontSize,
-    'x': x, 'y': y, 'width': width, 'height': height, 'opacity': opacity, 'volume': volume, 'transitionIn': transitionIn, 'transitionOut': transitionOut, 'blendMode': blendMode.name, 'brightness': brightness, 'contrast': contrast, 'saturation': saturation, 'rotation': rotation, 'keyframes': keyframes,
+    'x': x, 'y': y, 'width': width, 'height': height, 'opacity': opacity, 'volume': volume, 'transitionIn': transitionIn, 'transitionOut': transitionOut, 'transitionInDuration': transitionInDuration, 'transitionOutDuration': transitionOutDuration, 'blendMode': blendMode.name, 'brightness': brightness, 'contrast': contrast, 'saturation': saturation, 'rotation': rotation, 'keyframes': keyframes,
   };
 
   factory EditorClip.fromJson(Map<String,dynamic> j) => EditorClip(
