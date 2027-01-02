@@ -302,11 +302,20 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       if(output!=null) Padding(padding:const EdgeInsets.only(right:6),child:OutlinedButton.icon(onPressed:configureExportName,icon:const Icon(Icons.drive_file_rename_outline),label:const Text('Name'))),if(output!=null) Padding(padding:const EdgeInsets.only(right:8),child:OutlinedButton.icon(onPressed:downloadExport,icon:const Icon(Icons.download_outlined),label:const Text('Download'))),if(exportHistory.isNotEmpty) Padding(padding:const EdgeInsets.only(right:8),child:IconButton(tooltip:'Export history',onPressed:showExportHistory,icon:const Icon(Icons.history))),
       Padding(padding:const EdgeInsets.only(right:12),child:FilledButton.icon(onPressed:activeRenderId==null?render:cancelRender,icon:Icon(activeRenderId==null?Icons.file_upload_outlined:Icons.stop_circle_outlined),label:Text(activeRenderId==null?'Export':'Cancel')))
     ]),
-    body:Column(children:[
-      Expanded(child:Row(children:[_toolRail(),Expanded(child:_preview()),_inspector()])),
-      SizedBox(height:350,child:ProTimelineV10(editor:e)),
-      _bottomBar(),
-    ]))));
+    body:LayoutBuilder(builder:(context,constraints){
+      final compact=constraints.maxWidth<1000;
+      return Column(children:[
+        Expanded(child:compact
+          ? Column(children:[
+              Expanded(child:_preview()),
+              SizedBox(height:58,child:_compactToolRail()),
+            ])
+          : Row(children:[_toolRail(),Expanded(child:_preview()),_inspector()])
+        ),
+        SizedBox(height:compact?280:350,child:ProTimelineV10(editor:e)),
+        _bottomBar(),
+      ]);
+    })));
 
   Widget _toolRail()=>Container(
     width:86,
@@ -323,6 +332,16 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     ]),
   );
   Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
+  Widget _compactToolRail()=>Container(color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:8),child:ListView(scrollDirection:Axis.horizontal,children:[
+    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',importAudio),_compactTool(Icons.subtitles,'Caption',addCaption),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
+  ]));
+  Widget _compactTool(IconData icon,String label,VoidCallback action)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:5),child:OutlinedButton.icon(onPressed:action,icon:Icon(icon,size:17),label:Text(label)));
+  Future<void> _showMobileInspector() async {
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xff111114),builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:620),child:Padding(padding:const EdgeInsets.fromLTRB(12,12,12,18),child:Column(children:[
+      Row(children:[const Expanded(child:Text('Inspector',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800))),IconButton(tooltip:'Close inspector',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))]),
+      const Divider(),Expanded(child:_inspector()),
+    ])))));
+  }
 
   Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Start with your footage',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('Import a video, then trim, caption, enhance and export.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:12)),const SizedBox(height:12),FilledButton.icon(onPressed:importVideo,icon:const Icon(Icons.video_file_outlined),label:const Text('Import video'))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
   Widget _round(IconData i,VoidCallback f)=>Material(color:Colors.white12,borderRadius:BorderRadius.circular(30),child:InkWell(onTap:f,borderRadius:BorderRadius.circular(30),child:Padding(padding:const EdgeInsets.all(10),child:Icon(i,color:Colors.white))));
