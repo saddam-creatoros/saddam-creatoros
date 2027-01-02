@@ -192,6 +192,30 @@ class _CreatorHubState extends State<CreatorHub> {
     );
   }
 
+  void _showToolSearch() {
+    final items = <({String name, String group, String description, int nav, IconData icon})>[
+      (name: 'Video Studio', group: 'Video', description: 'Timeline, effects, transitions, enhancement and export', nav: 1, icon: Icons.movie_creation_outlined),
+      (name: 'Audio Studio', group: 'Audio', description: 'Record, clean, enhance, mix and export audio', nav: 2, icon: Icons.graphic_eq),
+      (name: 'Design Studio', group: 'Design', description: 'Graphics, thumbnails, posters and visual editing', nav: 3, icon: Icons.design_services_outlined),
+      (name: '3D Studio', group: '3D', description: '3D creative workspace', nav: 4, icon: Icons.view_in_ar_outlined),
+      (name: 'AI Tools', group: 'AI', description: 'AI-powered creator tools and enhancement', nav: 5, icon: Icons.auto_awesome_outlined),
+      (name: 'Projects', group: 'Workspace', description: 'Projects, versions and creative work', nav: 6, icon: Icons.folder_outlined),
+      (name: 'Templates', group: 'Workspace', description: 'Reusable creative templates', nav: 7, icon: Icons.grid_view_outlined),
+      (name: 'Assets', group: 'Workspace', description: 'Reusable media assets', nav: 8, icon: Icons.photo_library_outlined),
+      (name: 'Device Files', group: 'Import', description: 'Import photos, video and audio from your device', nav: 9, icon: Icons.folder_copy_outlined),
+    ];
+    showSearch(
+      context: context,
+      delegate: _CreatorToolSearchDelegate(
+        items: items,
+        onSelected: (item) {
+          Navigator.pop(context);
+          _setNav(item.nav);
+        },
+      ),
+    );
+  }
+
   void _setNav(int index) {
     if (index == 12) {
       setState(() => nav = 12);
@@ -688,6 +712,39 @@ Widget _hero(bool mobile) {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CreatorToolSearchDelegate extends SearchDelegate<({String name, String group, String description, int nav, IconData icon})?> {
+  final List<({String name, String group, String description, int nav, IconData icon})> items;
+  final void Function(({String name, String group, String description, int nav, IconData icon})) onSelected;
+
+  _CreatorToolSearchDelegate({required this.items, required this.onSelected});
+
+  @override List<Widget>? buildActions(BuildContext context) => [if (query.isNotEmpty) IconButton(onPressed: () => query = '', icon: const Icon(Icons.clear))];
+  @override Widget? buildLeading(BuildContext context) => IconButton(onPressed: () => close(context, null), icon: const Icon(Icons.arrow_back_rounded));
+  @override Widget buildResults(BuildContext context) => _results(context);
+  @override Widget buildSuggestions(BuildContext context) => _results(context);
+
+  Widget _results(BuildContext context) {
+    final q = query.trim().toLowerCase();
+    final filtered = items.where((x) => q.isEmpty || x.name.toLowerCase().contains(q) || x.group.toLowerCase().contains(q) || x.description.toLowerCase().contains(q)).toList();
+    if (filtered.isEmpty) return const Center(child: Text('No CreatorOS tool found.'));
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      itemCount: filtered.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (_, i) {
+        final item = filtered[i];
+        return ListTile(
+          leading: CircleAvatar(backgroundColor: CreatorOSDesign.violet.withOpacity(.14), child: Icon(item.icon, color: CreatorOSDesign.violet)),
+          title: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('${item.group} • ${item.description}'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => onSelected(item),
+        );
+      },
     );
   }
 }
