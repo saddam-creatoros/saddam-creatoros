@@ -522,20 +522,61 @@ Widget _hero(bool mobile) {
     );
   }
 
-  Widget _aiPage(bool mobile) => _simplePage(
-        'AI Tools',
-        'Enhance your content with CreatorOS AI.',
-        Icons.auto_awesome,
-        [
-          ('Improve Quality', 'Upscale and improve clarity.', Icons.hd),
-          ('Reduce Noise', 'Remove image and audio noise.', Icons.graphic_eq),
-          ('Sharpen', 'Restore detail and edge clarity.', Icons.blur_on),
-          ('Stabilize', 'Reduce camera shake.', Icons.crop_free),
-          ('Improve Lighting', 'Balance exposure and brightness.', Icons.wb_sunny_outlined),
-          ('Improve Color', 'Correct contrast and tone.', Icons.palette_outlined),
-        ],
-        mobile,
-      );
+  Widget _aiPage(bool mobile) {
+    final actions = [
+      ('Improve video quality', 'Open Video Studio enhancement workflow.', Icons.hd, true, () {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoStudioV32(creationPreset: 'Improve video quality')));
+      }),
+      ('Clean audio', 'Open Audio Studio cleanup workflow.', Icons.graphic_eq, true, () {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const AudioStudioV57(creationPreset: 'Clean a recording')));
+      }),
+      ('Generate / assistant AI', 'Requires an AI backend connection that is not connected in V66.', Icons.auto_awesome_outlined, false, null),
+      ('Background removal', 'Requires an AI inference service; not connected in V66.', Icons.person_remove_outlined, false, null),
+    ];
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(mobile ? 18 : 36, 28, mobile ? 18 : 36, 96),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 48, height: 48, decoration: BoxDecoration(color: CreatorOSDesign.violet.withOpacity(.16), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.auto_awesome, color: CreatorOSDesign.violet)),
+          const SizedBox(width: 13),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('AI Tools', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+            Text('Only connected AI workflows are presented as ready.', style: TextStyle(color: CreatorOSDesign.muted, fontSize: 13)),
+          ])),
+        ]),
+        const SizedBox(height: 18),
+        Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: CreatorOSDesign.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: CreatorOSDesign.border)), child: const Row(children: [
+          Icon(Icons.verified_outlined, color: Colors.greenAccent, size: 20), SizedBox(width: 10),
+          Expanded(child: Text('Connected now: video enhancement entry and audio cleanup entry. Generative AI actions remain explicitly marked as not connected.', style: TextStyle(fontSize: 12.5, height: 1.35))),
+        ])),
+        const SizedBox(height: 18),
+        GridView.builder(
+          itemCount: actions.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: mobile ? 1 : 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: mobile ? 2.4 : 2.1),
+          itemBuilder: (_, i) {
+            final a=actions[i];
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: CreatorOSDesign.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: CreatorOSDesign.border)),
+              child: Row(children: [
+                Container(width: 44, height: 44, decoration: BoxDecoration(color: a.$4 ? CreatorOSDesign.violet.withOpacity(.14) : Colors.orange.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(a.$3, color: a.$4 ? CreatorOSDesign.violet : Colors.orange)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(a.$1, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(a.$2, style: const TextStyle(fontSize: 11, color: CreatorOSDesign.muted, height: 1.3)),
+                  const SizedBox(height: 8),
+                  if(a.$4) OutlinedButton(onPressed: a.$5, child: const Text('Open workflow')) else const Text('Not connected', style: TextStyle(fontSize: 11, color: Colors.orange)),
+                ])),
+              ]),
+            );
+          },
+        ),
+      ]),
+    );
+  }
 
   Widget _projectsPage(bool mobile) => _simplePage(
         'Projects',
