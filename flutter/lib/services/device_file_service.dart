@@ -64,23 +64,38 @@ class DeviceFileService {
     return true;
   }
 
-  static Future<ShareResult> shareLink(String link, {String? title, String? text}) {
+  static Future<ShareResult> shareLink(
+    String link, {
+    String? title,
+    String? text,
+  }) {
     final body = text == null || text.trim().isEmpty ? link : '${text.trim()}\n\n$link';
     return SharePlus.instance.share(ShareParams(title: title, text: body));
   }
 
-  static Future<Map<String,dynamic>?> publishAndCreateShareLink(CreatorOSDeviceFile file, {int expiresInHours = 168}) async {
+  static Future<ShareResult> shareFile(
+    CreatorOSDeviceFile file, {
+    String? text,
+    String? title,
+  }) {
+    return SharePlus.instance.share(ShareParams(title: title ?? file.name, text: text, files: [
+      XFile.fromData(file.bytes, name: file.name, mimeType: mimeFor(file.extension)),
+    ]));
+  }
+
+  static Future<Map<String, dynamic>> publishAndCreateShareLink(
+    CreatorOSDeviceFile file, {
+    int expiresInHours = 168,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('token');
     if (token == null || token.isEmpty) throw Exception('Please sign in before creating a share link.');
     final api = CreatorOSProductionApiV63(token: token);
     final uploaded = await api.uploadAsset(name: file.name, mimeType: mimeFor(file.extension), bytes: file.bytes);
-    return api.createShareLink(assetId: uploaded['id']?.toString(), expiresInHours: expiresInHours);
+    final assetId = uploaded['id']?.toString();
+    if (assetId == null || assetId.isEmpty) throw Exception('CreatorOS did not return an asset ID.');
+    return api.createShareLink(assetId: assetId, expiresInHours: expiresInHours);
   }
-
-  static String mimeFor(String extension) {CreatorOSDeviceFile file, {String? text, String? title}) =>
-      SharePlus.instance.share(ShareParams(title: title ?? file.name, text: text, files: [XFile.fromData(file.bytes, name: file.name, mimeType: mimeFor(file.extension))]));
-
   static String mimeFor(String extension) {
     switch (extension.toLowerCase()) {
       case 'png': return 'image/png';
