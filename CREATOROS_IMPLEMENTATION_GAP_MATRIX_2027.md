@@ -19,7 +19,9 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 - Replacement audio is imported with real duration metadata and placed at the selected video's start while the original video sound is muted.
 - Audio import/replacement duration no longer uses the old fixed 10-minute assumption; local files are probed directly through just_audio, remote sources use URL metadata, and a compatibility fallback remains only when metadata is unavailable.
 - Production render upload MIME mapping now preserves WAV as audio/wav.
-- Deterministic source parity coverage was added in render-service/video-audio-extraction-parity.test.mjs.
+- Linked video/audio synchronization is now implemented in the timeline model: nearby clips can be linked; moving/nudging, speed changes, trims, splits and deletion keep the linked counterpart synchronized, and the relationship can be explicitly unlinked.
+- Video Studio exposes a beginner-readable “Keep video + audio together” action and shows “Unlink video + audio” when a relationship exists.
+- Deterministic source parity coverage was added in render-service/video-audio-sync-parity.test.mjs.
 - Runtime FFmpeg QA was added in render-service/video-audio-extraction-runtime.test.mjs and successfully exercised locally with FFmpeg 7.1.5: extracted WAV is PCM s16le, stereo, 48 kHz and preserves the 2-second source duration within QA tolerance.
 - Research confirms this is the expected creator-editor pattern: CapCut and Premiere expose separate/extract audio workflows, while separate tracks allow audio to be moved, trimmed, muted and reused independently.
 
