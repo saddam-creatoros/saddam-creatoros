@@ -45,7 +45,7 @@ try {
 
   run(ffmpeg, [
     '-hide_banner', '-loglevel', 'error',
-    '-f', 'lavfi', '-i', 'sine=frequency=997:sample_rate=48000:duration=5',
+    '-f', 'lavfi', '-i', 'sine=frequency=997:sample_rate=48000:duration=20',
     '-filter_complex', 'volume=1.8[a];[a]aformat=sample_rates=48000:channel_layouts=stereo[out]',
     '-map', '[out]', '-c:a', 'pcm_s16le', source,
   ]);
