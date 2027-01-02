@@ -195,6 +195,20 @@ function keyframeExpr(clip, property, fallback, startGlobal, localDuration, time
   for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],s=(b.v-a.v)/Math.max(.000001,b.t-a.t);expr=`if(lt(${timeExpr},${q(b.t)}),${q(a.v)}+(${q(s)})*(${timeExpr}-${q(a.t)}),${expr})`;}
   return `if(lt(${timeExpr},${q(pts[0].t)}),${q(pts[0].v)},${expr})`;
 }
+function productionBlendMode(mode){
+  const m=String(mode||'normal').toLowerCase();
+  return ['screen','multiply','overlay','lighten','darken'].includes(m)?m:'normal';
+}
+function productionNeutralColor(mode){
+  switch(productionBlendMode(mode)){
+    case 'multiply': return 'white';
+    case 'overlay': return 'gray';
+    case 'lighten': return 'black';
+    case 'darken': return 'white';
+    case 'screen': return 'black';
+    default: return 'black';
+  }
+}
 function buildProductionProjectArgs(job, output){
   const p=job.project||{}, videos=projectFlat(p,'video'), audios=projectFlat(p,'audio'), overlays=projectFlat(p,'overlay');
   const texts=(p.tracks||[]).filter(t=>t.kind==='text').flatMap(t=>t.clips||[]);
@@ -204,43 +218,88 @@ function buildProductionProjectArgs(job, output){
   const FPS=Math.max(1,Math.min(120,Number(ex.fps||30))), quality=String(ex.quality||'High');
   const CRF=quality==='Ultra'?16:quality==='Standard'?24:20, D=projectLength(p);
   const inputs=[],vf=[],af=[];let ii=0;
-  vf.push(\`color=c=black:s=\${W}x\${H}:d=\${D}:r=\${FPS}[base0]\`);
+  vf.push(`color=c=black:s=${W}x${H}:d=${D}:r=${FPS}[base0]`);
   let current='base0',vi=0;
+
+  const addVideoLayer=(c,idx,label)=>{
+    const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),clipDur=du/Math.max(.25,speed);
+    let f=`[${idx}:v]trim=start=${st}:duration=${du},setpts=PTS-STARTPTS`;
+    if(speed!==1)f+=`,setpts=${(1/speed).toFixed(6)}*PTS`;
+    const ks=keyframeExpr(c,'scale',Number(c.width||1),start,clipDur);f+=`,scale=iw*(${ks}):ih*(${ks}):force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba`;
+    if(Number(c.brightness||0)!==0||Number(c.contrast||1)!==1||Number(c.saturation||1)!==1)f+=`,eq=brightness=${Number(c.brightness||0).toFixed(4)}:contrast=${Number(c.contrast||1).toFixed(4)}:saturation=${Number(c.saturation||1).toFixed(4)}`;
+    if(Number(c.rotation||0)!==0||c.keyframes?.rotation){const kr=keyframeExpr(c,'rotation',Number(c.rotation||0),start,clipDur,`if(lt(t,${start.toFixed(6)}),0,t-${start.toFixed(6)})`);f+=`,rotate=(${kr}*PI/180):fillcolor=black`;}
+
+    const localT=`if(lt(t,${start.toFixed(6)}),0,t-${start.toFixed(6)})`;
+    const ko=keyframeExpr(c,'opacity',Number(c.opacity??1),start,clipDur,localT);
+    const opacityExpr=Number(c.opacity??1).toFixed(4);
+    if(c.transitionIn==='fade')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
+    if(c.transitionOut==='fade')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
+    if(c.transitionIn==='slide')f+=`,geq=a='alpha(X,Y)*if(lt(T,.35),T/.35,1)'`;
+    if(c.transitionOut==='slide')f+=`,geq=a='alpha(X,Y)*if(gt(T,${Math.max(0,clipDur-.35).toFixed(3)}),(${clipDur.toFixed(3)}-T)/.35,1)'`;
+    if(c.transitionIn==='zoom')f+=`,scale=iw*(if(lt(t,.35),.9+.1*t/.35,1)):ih*(if(lt(t,.35),.9+.1*t/.35,1)):force_original_aspect_ratio=decrease`;
+    if(c.transitionOut==='zoom')f+=`,scale=iw*(if(gt(t,${Math.max(0,clipDur-.35).toFixed(3)}),.9+.1*(${clipDur.toFixed(3)}-t)/.35,1)):ih*(if(gt(t,${Math.max(0,clipDur-.35).toFixed(3)}),.9+.1*(${clipDur.toFixed(3)}-t)/.35,1)):force_original_aspect_ratio=decrease`;
+    if(c.transitionIn==='wipe')f+=`,crop=w='iw*min(1\,t/.35)':h=ih:x=0:y=0`;
+    if(c.transitionOut==='wipe')f+=`,crop=w='iw*if(gt(t,${Math.max(0,clipDur-.35).toFixed(3)})\,max(.01\,(${clipDur.toFixed(3)}-t)/.35)\,1)':h=ih:x=0:y=0`;
+    if(c.transitionIn==='dip_to_black')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}`;
+    if(c.transitionOut==='dip_to_black')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}`;
+    if(c.keyframes?.opacity||Math.abs(Number(c.opacity??1)-1)>.001)f+=`,geq=a='alpha(X,Y)*(${ko})'`;
+    if(Number(c.opacity??1)<.999 && !c.keyframes?.opacity)f+=`,colorchannelmixer=aa=${opacityExpr}`;
+
+    f+=`[${label}]`;vf.push(f);
+    return {start,clipDur,localT,kx:keyframeExpr(c,'x',Number(c.x||0),start,clipDur,localT),ky:keyframeExpr(c,'y',Number(c.y||0),start,clipDur,localT),mode:productionBlendMode(c.blendMode?.name||c.blendMode)};
+  };
+
   for(const c of videos){
-    const idx=ii++;inputs.push('-i',c.sourcePath);
-    const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`v\${vi++}\`;const clipDur=du/Math.max(.25,speed);
-    let f=\`[\${idx}:v]trim=start=\${st}:duration=\${du},setpts=PTS-STARTPTS\`;
-    if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
-    const ks=keyframeExpr(c,'scale',Number(c.width||1),start,clipDur);f+=\`,scale=iw*(\${ks}):ih*(\${ks}):force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba\`;
-    if(Number(c.brightness||0)!==0||Number(c.contrast||1)!==1||Number(c.saturation||1)!==1)f+=\`,eq=brightness=\${Number(c.brightness||0).toFixed(4)}:contrast=\${Number(c.contrast||1).toFixed(4)}:saturation=\${Number(c.saturation||1).toFixed(4)}\`;
-    if(Number(c.rotation||0)!==0||c.keyframes?.rotation){const kr=keyframeExpr(c,'rotation',Number(c.rotation||0),start,clipDur,\`if(lt(t,\${start.toFixed(6)}),0,t-\${start.toFixed(6)})\`);f+=\`,rotate=(\${kr}*PI/180):fillcolor=black\`}
-    if(Number(c.opacity||1)<.999)f+=\`,colorchannelmixer=aa=\${Number(c.opacity).toFixed(4)}\`;
-    if(c.transitionIn==='fade')f+=\`,fade=t=in:st=0:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
-    if(c.transitionOut==='fade')f+=\`,fade=t=out:st=\${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
-    f+=\`[\${label}]\`;vf.push(f);
-    const out=\`comp\${vi}\`;const localT=\`if(lt(t,\${start.toFixed(6)}),0,t-\${start.toFixed(6)})\`;const kx=keyframeExpr(c,'x',Number(c.x||0),start,clipDur,localT);const ky=keyframeExpr(c,'y',Number(c.y||0),start,clipDur,localT);vf.push(\`[\${current}][\${label}]overlay=x=(W-w)*(\${kx}):y=(H-h)*(\${ky}):enable='between(t,\${start},\${start+clipDur})':eof_action=pass[\${out}]\`);current=out;
+    const idx=ii++;inputs.push('-i',c.sourcePath);const label=`v${vi++}`;const layer=addVideoLayer(c,idx,label);
+    const out=`comp${vi}`;
+    if(layer.mode==='normal'){
+      vf.push(`[${current}][${label}]overlay=x=(W-w)*(${layer.kx}):y=(H-h)*(${layer.ky}):enable='between(t,${layer.start},${layer.start+layer.clipDur})':eof_action=pass[${out}]`);
+    }else{
+      const neutral=productionNeutralColor(layer.mode), n=`bm${vi}`;
+      vf.push(`color=c=${neutral}:s=${W}x${H}:d=${D}:r=${FPS}[${n}]`);
+      const placed=`bml${vi}`;
+      vf.push(`[${n}][${label}]overlay=x=(W-w)*(${layer.kx}):y=(H-h)*(${layer.ky}):enable='between(t,${layer.start},${layer.start+layer.clipDur})':eof_action=pass[${placed}]`);
+      const opacity=Number(c.opacity??1).toFixed(4);
+      vf.push(`[${current}][${placed}]blend=all_mode=${layer.mode}:all_opacity=${opacity}:shortest=0[${out}]`);
+    }
+    current=out;
   }
+
   for(const c of overlays){
-    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`ov\${idx}\`;
-    let f=\`[\${idx}:v]trim=start=\${st}:duration=\${du},setpts=PTS-STARTPTS\`;if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
-    f+=\`,scale=iw*\${Number(c.width||.35).toFixed(5)}:ih*\${Number(c.height||.35).toFixed(5)}:force_original_aspect_ratio=decrease,format=rgba[\${label}]\`;vf.push(f);
-    const out=\`compov\${idx}\`;vf.push(\`[\${current}][\${label}]overlay=x=(W-w)*\${Number(c.x||.5).toFixed(5)}:y=(H-h)*\${Number(c.y||.5).toFixed(5)}:enable='between(t,\${start},\${start+du/Math.max(.25,speed)})':eof_action=pass[\${out}]\`);current=out;
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),clipDur=du/Math.max(.25,speed),label=`ov${idx}`;
+    let f=`[${idx}:v]trim=start=${st}:duration=${du},setpts=PTS-STARTPTS`;if(speed!==1)f+=`,setpts=${(1/speed).toFixed(6)}*PTS`;
+    f+=`,scale=iw*${Number(c.width||.35).toFixed(5)}:ih*${Number(c.height||.35).toFixed(5)}:force_original_aspect_ratio=decrease,format=rgba`;
+    const localT=`if(lt(t,${start.toFixed(6)}),0,t-${start.toFixed(6)})`,kx=keyframeExpr(c,'x',Number(c.x||.5),start,clipDur,localT),ky=keyframeExpr(c,'y',Number(c.y||.5),start,clipDur,localT),ko=keyframeExpr(c,'opacity',Number(c.opacity??1),start,clipDur,localT);
+    if(c.keyframes?.opacity||Math.abs(Number(c.opacity??1)-1)>.001)f+=`,geq=a='alpha(X,Y)*(${ko})'`;
+    if(c.transitionIn==='fade')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
+    if(c.transitionOut==='fade')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
+    f+=`[${label}]`;vf.push(f);
+    const out=`compov${idx}`,mode=productionBlendMode(c.blendMode?.name||c.blendMode);
+    if(mode==='normal')vf.push(`[${current}][${label}]overlay=x=(W-w)*(${kx}):y=(H-h)*(${ky}):enable='between(t,${start},${start+clipDur})':eof_action=pass[${out}]`);
+    else{
+      const neutral=productionNeutralColor(mode),n=`ovbm${idx}`,placed=`ovbml${idx}`;
+      vf.push(`color=c=${neutral}:s=${W}x${H}:d=${D}:r=${FPS}[${n}]`);
+      vf.push(`[${n}][${label}]overlay=x=(W-w)*(${kx}):y=(H-h)*(${ky}):enable='between(t,${start},${start+clipDur})':eof_action=pass[${placed}]`);
+      vf.push(`[${current}][${placed}]blend=all_mode=${mode}:all_opacity=${Number(c.opacity??1).toFixed(4)}:shortest=0[${out}]`);
+    }
+    current=out;
   }
-  let ti=0;for(const c of texts){const start=projectSec(c),end=start+projectDur(c)/Math.max(.25,Number(c.speed||1)),txt=projectEsc(c.text||c.name||'Text'),out=\`text\${ti++}\`;vf.push(\`[\${current}]drawtext=text='\${txt}':x=(w-text_w)/2:y=h-text_h-60:fontsize=\${Number(c.fontSize||48)}:fontcolor=white:borderw=2:bordercolor=black:enable='between(t,\${start},\${end})'[\${out}]\`);current=out;}
+
+  let ti=0;for(const c of texts){const start=projectSec(c),end=start+projectDur(c)/Math.max(.25,Number(c.speed||1)),txt=projectEsc(c.text||c.name||'Text'),out=`text${ti++}`;vf.push(`[${current}]drawtext=text='${txt}':x=(w-text_w)/2:y=h-text_h-60:fontsize=${Number(c.fontSize||48)}:fontcolor=white:borderw=2:bordercolor=black:enable='between(t,${start},${end})'[${out}]`);current=out;}
   const audioLabels=[];
   for(const c of audios){
-    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=\`aud\${idx}\`;
-    let f=\`[\${idx}:a]atrim=start=\${st}:duration=\${du},asetpts=PTS-STARTPTS\`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
-    if(delay)f+=\`,adelay=\${delay}|\${delay}\`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=\`,volume=\${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}\`;f+=\`[\${label}]\`;af.push(f);audioLabels.push(label);
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=`aud${idx}`;
+    let f=`[${idx}:a]atrim=start=${st}:duration=${du},asetpts=PTS-STARTPTS`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
+    if(delay)f+=`,adelay=${delay}|${delay}`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=`,volume=${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}`;f+=`[${label}]`;af.push(f);audioLabels.push(label);
   }
   for(const c of videos){
-    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=\`va\${idx}\`;
-    let f=\`[\${idx}:a]atrim=start=\${st}:duration=\${du},asetpts=PTS-STARTPTS\`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
-    if(delay)f+=\`,adelay=\${delay}|\${delay}\`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=\`,volume=\${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}\`;f+=\`[\${label}]\`;af.push(f);audioLabels.push(label);
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=`va${idx`;
+    let f=`[${idx}:a]atrim=start=${st}:duration=${du},asetpts=PTS-STARTPTS`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
+    if(delay)f+=`,adelay=${delay}|${delay}`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=`,volume=${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}`;f+=`[${label}]`;af.push(f);audioLabels.push(label);
   }
-  let aout=null;if(audioLabels.length){af.push(audioLabels.map(x=>\`[\${x}]\`).join('')+\`amix=inputs=\${audioLabels.length}:duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]\`);aout='aout';}
-  const filter=[...vf,...af].join(';'),args=[...inputs,'-filter_complex',filter,'-map',\`[\${current}]\`];
-  if(aout)args.push('-map',\`[\${aout}]\`);else args.push('-an');
+  let aout=null;if(audioLabels.length){af.push(audioLabels.map(x=>`[${x}]`).join('')+`amix=inputs=${audioLabels.length}:duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]`);aout='aout';}
+  const filter=[...vf,...af].join(';'),args=[...inputs,'-filter_complex',filter,'-map',`[${current}]`];
+  if(aout)args.push('-map',`[${aout}]`);else args.push('-an');
   args.push('-t',D.toFixed(3),'-r',String(FPS),'-c:v','libx264','-preset',quality==='Ultra'?'medium':'veryfast','-crf',String(CRF),'-pix_fmt','yuv420p');
   if(aout)args.push('-c:a','aac','-b:a','192k');args.push('-movflags','+faststart','-map_metadata','-1','-threads','0',output);
   job.duration=D;return args;
