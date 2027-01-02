@@ -175,7 +175,7 @@ class EditorState extends ChangeNotifier {
   void setRotation(double v){final c=selectedClip;if(c==null)return;checkpoint();c.rotation=v;notifyListeners();}
   void setBlendMode(BlendMode v){final c=selectedClip;if(c==null)return;checkpoint();c.blendMode=v;notifyListeners();}
   void toggleKeyframe(String property){final c=selectedClip;if(c==null)return;checkpoint();final k=playhead.inMicroseconds.toString();final map=c.keyframes.putIfAbsent(property,()=>{});if(map.containsKey(k)){map.remove(k);}else{map[k]=_propertyValue(c,property);}notifyListeners();}
-  double _propertyValue(EditorClip c,String p)=>switch(p){'x'=>c.x,'y'=>c.y,'width'=>c.width,'height'=>c.height,'opacity'=>c.opacity,'rotation'=>c.rotation,_=>0};
+  double _propertyValue(EditorClip c,String p)=>switch(p){'x'=>c.x,'y'=>c.y,'width'=>c.width,'height'=>c.height,'opacity'=>c.opacity,'rotation'=>c.rotation,'scale'=>c.width,_=>0};
   void linkSelectedTo(String otherId){final c=selectedClip,o=_find(otherId);if(c==null||o==null)return;checkpoint();c.linkedClipId=o.id;o.linkedClipId=c.id;notifyListeners();}
   EditorClip? _find(String? id){if(id==null)return null;for(final t in tracks){for(final c in t.clips){if(c.id==id)return c;}}return null;}
   (EditorTrack,EditorClip)? _findWithTrack(String? id){if(id==null)return null;for(final t in tracks){for(final c in t.clips){if(c.id==id)return(t,c);}}return null;}
