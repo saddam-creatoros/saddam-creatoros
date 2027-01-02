@@ -245,7 +245,7 @@ function buildProductionProjectArgs(job, output){
     const localT=`if(lt(t,${start.toFixed(6)}),0,t-${start.toFixed(6)})`;
     const ko=keyframeExpr(c,'opacity',Number(c.opacity??1),start,clipDur,localT);
     const opacityExpr=Number(c.opacity??1).toFixed(4);
-    if(c.transitionIn==='fade')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
+    if(c.transitionIn==='fade')f+=`,fade=t=in:st=0:d=${Math.min(2,Math.max(.05,Number(c.transitionInDuration??.35))).toFixed(3)}:alpha=1`;
     if(c.transitionOut==='fade')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
     if(c.transitionIn==='dip_to_black')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}`;
     if(c.transitionOut==='dip_to_black')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}`;
