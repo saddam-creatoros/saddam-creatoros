@@ -12,7 +12,8 @@ import '../services/project_validator.dart';
 import '../widgets/pro_timeline.dart';
 
 class VideoStudioV32 extends StatefulWidget {
-  const VideoStudioV32({super.key});
+  final String? creationPreset;
+  const VideoStudioV32({super.key, this.creationPreset});
   @override State<VideoStudioV32> createState() => _VideoStudioV32State();
 }
 
@@ -40,6 +41,42 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   final List<String> exportHistory = [];
   DateTime? renderStartedAt;
   String? lastExportPath;
+  String? creationPreset;
+  bool _presetApplied = false;
+  @override
+  void initState() {
+    super.initState();
+    creationPreset = widget.creationPreset;
+    if (creationPreset != null) {
+      _applyCreationPreset(creationPreset!);
+    }
+  }
+
+  void _applyCreationPreset(String preset) {
+    if (_presetApplied) return;
+    _presetApplied = true;
+    switch (preset) {
+      case 'Short / Reel / TikTok':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Social Short';
+        break;
+      case 'YouTube video':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'YouTube Video';
+        break;
+      case 'Ad / Promo':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Ad Promo';
+        break;
+      case 'Tutorial / How-to':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Tutorial';
+        break;
+      case 'Vlog / Story':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Vlog Story';
+        break;
+      case 'Music video':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Music Video';
+        break;
+    }
+  }
+
   String _safeName(String value, {String fallback='CreatorOS_Export'}) {
     final cleaned = value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9 _-]+'), '_').replaceAll(RegExp(r'\s+'), ' ');
     return cleaned.isEmpty ? fallback : cleaned;
