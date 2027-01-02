@@ -13,7 +13,7 @@ const checks = [
   ['legacy dynamics fallback remains', backend.includes('(-18-comp*18)') && backend.includes('(-60+gate*35)') && studio.includes('_legacyCompressorThreshold') && studio.includes('_legacyGateThreshold')],
   ['advanced dynamics UI is exposed', studio.includes('Advanced Dynamics') && studio.includes('Comp Threshold') && studio.includes('Gate Threshold')],
   ['clip limiter mapping exists', backend.includes('alimiter=limit=')],
-  ['room/echo mapping exists', backend.includes('aecho=0.8:0.88:')],
+  ['room reverb uses persisted parameters', backend.includes('c.reverbPreDelay') && backend.includes('c.reverbDecay') && backend.includes('c.reverbMix') && backend.includes('aecho=1:') && studio.includes('Advanced Reverb') && studio.includes('Pre-delay (ms)')],
   ['voice ducking sidechain exists', backend.includes('sidechaincompress=threshold=0.1')],
   ['master limiter exists', backend.includes('[mastergain]alimiter=')],
   ['loudness normalization exists', backend.includes('[masterlimited]loudnorm=')],
