@@ -411,6 +411,78 @@ app.post('/jobs/audio/clean',auth,requireDb,requireStorage,async(req,res)=>{
   } catch(e){ console.error(e); res.status(500).json({error:'AUDIO_JOB_FAILED'}); }
 });
 
+
+app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
+  try {
+    const body=req.body||{}, tracks=Array.isArray(body.tracks)?body.tracks:[];
+    const assetIds=[...new Set(tracks.flatMap(t=>(Array.isArray(t.clips)?t.clips:[]).map(c=>c.assetId).filter(Boolean)))];
+    if(!assetIds.length)return res.status(400).json({error:'AUDIO_ASSETS_REQUIRED'});
+    const rows=(await pool.query('select * from assets where owner_id=$1 and status=$2 and id=any($3::uuid[])',[req.user.sub,'ready',assetIds])).rows;
+    const assets=new Map(rows.map(a=>[a.id,a]));
+    if(rows.length!==assetIds.length)return res.status(400).json({error:'AUDIO_ASSET_MAPPING_INVALID'});
+    for(const a of rows)if(!String(a.mime_type||'').startsWith('audio/'))return res.status(400).json({error:'AUDIO_ASSET_REQUIRED'});
+    const format=String(body.format||'WAV').toUpperCase();
+    if(!['WAV','MP3','M4A'].includes(format))return res.status(400).json({error:'UNSUPPORTED_AUDIO_FORMAT'});
+    const job=await createJob(req.user.sub,'audio_mixdown',{tracks,format,masterGain:Number(body.masterGain??1),masterLimiter:Number(body.masterLimiter??.15),targetLufs:Number(body.targetLufs??-14),targetTruePeak:Number(body.targetTruePeak??-1),masteringEnabled:body.masteringEnabled!==false,busGain:body.busGain||{},busPan:body.busPan||{},busMute:body.busMute||{}});
+    res.status(202).json({id:job.id,status:job.status,progress:0});
+    (async()=>{
+      const temps=[];
+      try{
+        await pool.query('update processing_jobs set status=$1,progress=$2,updated_at=now() where id=$3',['running',5,job.id]);
+        const local=new Map();
+        for(const [id,a] of assets){const tmp=await downloadAssetToTemp(a);temps.push(tmp);local.set(id,tmp.input);}
+        const audibleTracks=tracks.filter(t=>!t.muted),hasSolo=audibleTracks.some(t=>t.solo),activeTracks=hasSolo?audibleTracks.filter(t=>t.solo):audibleTracks;
+        const filters=[],labels=[];let clipIndex=0;
+        const assetList=[...assets.keys()];
+        for(const t of activeTracks){
+          const trackGain=Math.max(0,Math.min(2,Number(t.volume??1))),bus=String(t.bus||'Master');
+          const busGain=Math.max(0,Math.min(2,Number((body.busGain||{})[bus]??1)));
+          if(Boolean((body.busMute||{})[bus]))continue;
+          const busPan=Math.max(-1,Math.min(1,Number((body.busPan||{})[bus]??0))),trackPan=Math.max(-1,Math.min(1,Number(t.pan??0)));
+          for(const c of (Array.isArray(t.clips)?t.clips:[])){
+            const input=local.get(c.assetId);if(!input)continue;
+            const sourceIndex=assetList.indexOf(c.assetId);if(sourceIndex<0)continue;
+            const label='ac'+clipIndex++,speed=Math.max(.25,Math.min(4,Number(c.speed??1))),start=Math.max(0,Number(c.start??0)),tin=Math.max(0,Number(c.trimIn??0)),tout=Math.max(tin+.01,Number(c.trimOut??60));
+            let f='['+sourceIndex+':a]atrim=start='+tin.toFixed(4)+':end='+tout.toFixed(4)+',asetpts=PTS-STARTPTS';
+            if(Math.abs(speed-1)>.001)f+=','+projectAtempo(speed).join(',');
+            const gain=Math.max(0,Math.min(4,Number(c.volume??1)*trackGain*busGain));
+            if(c.muted)f+=',volume=0';else if(Math.abs(gain-1)>.001)f+=',volume='+gain.toFixed(5);
+            const pan=Math.max(-1,Math.min(1,trackPan+busPan));if(Math.abs(pan)>.001)f+=',stereotools=balance_in='+pan.toFixed(4);
+            if(!c.effectsBypass){
+              const eq=Number(c.eqGain??0);if(Math.abs(eq)>.01)f+=',equalizer=f=1000:t=q:w=1:g='+Math.max(-12,Math.min(12,eq)).toFixed(3);
+              const comp=Number(c.compressor??0);if(comp>.01)f+=',acompressor=threshold=-24dB:ratio='+((1+comp*7).toFixed(2))+':attack=20:release=120';
+              const gate=Number(c.gate??0);if(gate>.01)f+=',agate=threshold='+(-60+gate*35).toFixed(2)+'dB:ratio=2:attack=10:release=100';
+              const lim=Number(c.limiter??0);if(lim>.01)f+=',alimiter=limit='+Math.max(.1,1-lim*.5).toFixed(3)+':level_in=1';
+              const rev=Number(c.reverb??0);if(rev>.01)f+=',aecho=0.8:0.88:'+Math.round(40+rev*180)+':'+Math.min(.6,rev).toFixed(3);
+            }
+            if(Number(c.fadeIn??0)>.01)f+=',afade=t=in:st=0:d='+Math.min(10,Number(c.fadeIn)).toFixed(3);
+            if(Number(c.fadeOut??0)>.01){const clipDur=Math.max(.01,(tout-tin)/speed);f+=',afade=t=out:st='+Math.max(0,clipDur-Number(c.fadeOut)).toFixed(3)+':d='+Math.min(10,Number(c.fadeOut)).toFixed(3);}
+            if(start>0){const d=Math.round(start*1000);f+=',adelay='+d+'|'+d;}
+            f+='['+label+']';filters.push(f);labels.push(label);
+          }
+        }
+        if(!labels.length)throw new Error('NO_AUDIBLE_CLIPS');
+        const D=Math.max(.25,...activeTracks.flatMap(t=>(Array.isArray(t.clips)?t.clips:[])).map(c=>Number(c.start||0)+Math.max(.01,(Number(c.trimOut??60)-Number(c.trimIn??0))/Math.max(.25,Number(c.speed??1)))));
+        filters.push(labels.map(x=>'['+x+']').join('')+',amix=inputs='+labels.length+':duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]');
+        const masterGain=Math.max(0,Math.min(2,Number(body.masterGain??1)));if(Math.abs(masterGain-1)>.001)filters.push('[aout]volume='+masterGain.toFixed(5)+'[mastergain]');else filters.push('[aout]anull[mastergain]');
+        if(body.masteringEnabled!==false)filters.push('[mastergain]loudnorm=I='+Number(body.targetLufs??-14).toFixed(2)+':TP='+Number(body.targetTruePeak??-1).toFixed(2)+':LRA=11[aoutfinal]');else filters.push('[mastergain]anull[aoutfinal]');
+        const output=temps[0].dir+'/mixdown.'+format.toLowerCase(),args=['-y'];
+        for(const [,tmp] of local)args.push('-i',tmp);
+        args.push('-filter_complex',filters.join(';'),'-map','[aoutfinal]');
+        if(format==='WAV')args.push('-c:a','pcm_s16le','-ar','48000',output);
+        else if(format==='MP3')args.push('-c:a','libmp3lame','-b:a','320k',output);
+        else args.push('-c:a','aac','-b:a','256k','-movflags','+faststart',output);
+        await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[20,job.id]);
+        await runFfmpeg(args,job.id,D);
+        const mime=format==='WAV'?'audio/wav':format==='MP3'?'audio/mpeg':'audio/mp4',ext=format.toLowerCase(),key='users/'+req.user.sub+'/outputs/'+job.id+'/mixdown.'+ext;
+        await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:await fs.readFile(output),ContentType:mime}));
+        await finishJob(job.id,'completed',100,{key,mimeType:mime,name:'CreatorOS-Mixdown-'+job.id+'.'+ext});
+      }catch(e){console.error('audio mixdown job',job.id,e);await finishJob(job.id,'failed',0,{error:e.message});}
+      finally{for(const t of temps)await fs.rm(t.dir,{recursive:true,force:true}).catch(()=>{});}
+    })();
+  }catch(e){console.error('audio mixdown',e);res.status(500).json({error:'AUDIO_MIXDOWN_JOB_FAILED'});}
+});
+
 app.post('/jobs/ai/enhance',auth,requireDb,requireStorage,async(req,res)=>{
   req.body={assetId:req.body?.assetId,enhancement:{...(req.body?.enhancement||{}),ai:true}};
   const asset=(await pool.query('select * from assets where id=$1 and owner_id=$2 and status=$3',[req.body.assetId,req.user.sub,'ready'])).rows[0];
