@@ -249,16 +249,20 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     }catch(x){ if(mounted)setState(()=>status='AI enhancement failed: $x'); }
   }
 
-  Future<double> _resolveAudioDuration(String sourcePath) async {
+  Future<double> _resolveAudioDuration(String sourcePath,{String? localPath}) async {
     AudioPlayer? probe;
     try {
-      final url = sourcePath.startsWith('http')
-          ? sourcePath
-          : '${api.baseUrl.isEmpty ? Uri.base.origin : api.baseUrl}$sourcePath';
       probe = AudioPlayer();
-      await probe.setUrl(url);
-      final d = probe.duration?.inMilliseconds;
-      if (d != null && d > 0) return d / 1000.0;
+      if(localPath!=null && localPath.isNotEmpty){
+        final d=await probe.setFilePath(localPath);
+        if(d!=null && d>Duration.zero)return d.inMilliseconds/1000.0;
+      }else{
+        final url = sourcePath.startsWith('http')
+            ? sourcePath
+            : '${api.baseUrl.isEmpty ? Uri.base.origin : api.baseUrl}$sourcePath';
+        final d=await probe.setUrl(url);
+        if(d!=null && d>Duration.zero)return d.inMilliseconds/1000.0;
+      }
     } catch (_) {
       // Some browser/local sources do not expose duration metadata.
     } finally {
@@ -273,7 +277,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     final f=r; final bytes=await f.readAsBytes(); setState(()=>status='Uploading audio…');
     try{
       final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(bytes, f.name);
-      final duration=await _resolveAudioDuration(remote);
+      final duration=await _resolveAudioDuration(remote,localPath:f.path);
       final id=DateTime.now().microsecondsSinceEpoch.toString();
       final c=EditorClip(id:id,name:f.name,kind:TrackKind.audio,sourceDuration:Duration(milliseconds:(duration*1000).round()),sourcePath:remote);
       e.addClipAt(c,'a1',e.playhead);
