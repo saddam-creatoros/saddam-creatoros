@@ -7,7 +7,7 @@ const studio = await readFile(new URL('../flutter/lib/screens/audio_studio_v57.d
 const checks = [
   ['clip speed uses atempo', backend.includes('projectAtempo(speed).join')],
   ['clip fades are duration-clamped', backend.includes('Math.min(10,clipDuration,Number(c.fadeIn))') && backend.includes('const fadeOut=Math.min(10,clipDuration,Number(c.fadeOut))')],
-  ['tone EQ mapping exists', backend.includes('equalizer=f=1000:t=q:w=1:g=')],
+  ['three-band EQ mapping exists', backend.includes('equalizer=f=120:t=q:w=1:g=') && backend.includes('equalizer=f=1000:t=q:w=1:g=') && backend.includes('equalizer=f=8000:t=q:w=1:g=')],
   ['compression mapping exists', backend.includes('acompressor=threshold=-24dB:ratio=')],
   ['gate mapping exists', backend.includes('agate=threshold=')],
   ['clip limiter mapping exists', backend.includes('alimiter=limit=')],
@@ -19,7 +19,7 @@ const checks = [
   ['WAV output is PCM 48 kHz', backend.includes("'pcm_s16le','-ar','48000'")],
   ['MP3 output is 320 kbps', backend.includes("'libmp3lame','-b:a','320k'")],
   ['M4A output is explicit MP4/AAC', backend.includes("'-f','mp4','-c:a','aac','-b:a','256k'")],
-  ['studio exposes honest tone EQ label', studio.includes("Tone EQ • 1 kHz")],
+  ['studio exposes three-band EQ labels', studio.includes('EQ Low • 120 Hz') && studio.includes('EQ Mid • 1 kHz') && studio.includes('EQ High • 8 kHz')],
   ['studio exposes honest room/echo label', studio.includes("Room / Echo")],
   ['studio project schema is V57', studio.includes("const data={'version':57") && studio.includes("'version':57")),
 ];
