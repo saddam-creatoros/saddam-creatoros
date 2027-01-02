@@ -771,14 +771,14 @@ Widget _hero(bool mobile) {
         (title: 'Ad / Promo', subtitle: 'Product, service or business promotion', icon: Icons.campaign_outlined, nav: 1),
         (title: 'Tutorial / How-to', subtitle: 'Teach something step by step', icon: Icons.school_outlined, nav: 1),
         (title: 'Vlog / Story', subtitle: 'Personal or documentary-style content', icon: Icons.video_camera_back_outlined, nav: 1),
-        (title: 'Music video', subtitle: 'Edit visuals around a song', icon: Icons.music_video_outlined, nav: 1),
+        (title: 'Music video', subtitle: 'Edit visuals around a song', icon: Icons.music_video, nav: 1),
         (title: 'Start from scratch', subtitle: 'Open the full professional editor', icon: Icons.edit_note_outlined, nav: 1),
       ];
     } else if (normalized == 'audio') {
       options = [
         (title: 'Record voice', subtitle: 'Voice-over, narration or spoken content', icon: Icons.mic_none_outlined, nav: 2),
         (title: 'Clean a recording', subtitle: 'Reduce noise and improve clarity', icon: Icons.graphic_eq, nav: 2),
-        (title: 'Podcast', subtitle: 'Edit spoken audio and episodes', icon: Icons.podcasts_outlined, nav: 2),
+        (title: 'Podcast', subtitle: 'Edit spoken audio and episodes', icon: Icons.podcasts, nav: 2),
         (title: 'Music / Mix', subtitle: 'Arrange tracks and shape the sound', icon: Icons.music_note_outlined, nav: 2),
         (title: 'Sound effects', subtitle: 'Prepare and edit effects', icon: Icons.surround_sound_outlined, nav: 2),
         (title: 'Start from scratch', subtitle: 'Open the full audio workspace', icon: Icons.edit_note_outlined, nav: 2),
@@ -788,7 +788,7 @@ Widget _hero(bool mobile) {
         (title: 'YouTube thumbnail', subtitle: 'Make a strong thumbnail quickly', icon: Icons.video_library_outlined, nav: 3),
         (title: 'Social media post', subtitle: 'Instagram, Facebook, X and more', icon: Icons.share_outlined, nav: 3),
         (title: 'Poster / Flyer', subtitle: 'Events, announcements and promotions', icon: Icons.article_outlined, nav: 3),
-        (title: 'Logo / Brand visual', subtitle: 'Build a simple visual identity', icon: Icons.branding_watermark_outlined, nav: 3),
+        (title: 'Logo / Brand visual', subtitle: 'Build a simple visual identity', icon: Icons.branding_watermark, nav: 3),
         (title: 'Advertisement', subtitle: 'Create a graphic for a product or service', icon: Icons.campaign_outlined, nav: 3),
         (title: 'Start from scratch', subtitle: 'Open the full design workspace', icon: Icons.edit_note_outlined, nav: 3),
       ];
@@ -802,8 +802,8 @@ Widget _hero(bool mobile) {
       ];
     } else if (normalized == 'ai') {
       options = [
-        (title: 'Improve video quality', subtitle: 'Upscale, sharpen, stabilize and enhance', icon: Icons.high_quality_outlined, nav: 5),
-        (title: 'Clean audio', subtitle: 'Reduce noise and improve voice clarity', icon: Icons.record_voice_over_outlined, nav: 5),
+        (title: 'Improve video quality', subtitle: 'Upscale, sharpen, stabilize and enhance', icon: Icons.hd, nav: 5),
+        (title: 'Clean audio', subtitle: 'Reduce noise and improve voice clarity', icon: Icons.graphic_eq, nav: 5),
         (title: 'Remove background', subtitle: 'Separate a subject from its background', icon: Icons.person_remove_outlined, nav: 5),
         (title: 'Generate content', subtitle: 'Create text, images or creative ideas', icon: Icons.auto_awesome_outlined, nav: 5),
         (title: 'AI assistant', subtitle: 'Get guided help with your creative task', icon: Icons.chat_bubble_outline, nav: 5),
