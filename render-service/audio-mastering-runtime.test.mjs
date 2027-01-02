@@ -22,18 +22,18 @@ function probe(path) {
 }
 
 function measure(path) {
-  const p = spawnSync(ffmpeg, [
+  const proc = spawnSync(ffmpeg, [
     '-hide_banner', '-nostats', '-i', path,
     '-filter_complex', 'ebur128=peak=true',
     '-f', 'null', '-',
   ], { encoding: 'utf8' });
-  assert.equal(p.status, 0, p.stderr);
-  const out = String(p.stderr || '') + String(p.stdout || '');
+  assert.equal(proc.status, 0, proc.stderr);
+  const out = String(proc.stderr || '') + String(proc.stdout || '');
   const integrated = out.match(/I:\s+(-?\d+(?:\.\d+)?)\s+LUFS/);
-  const truePeak = out.match(/Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS/);
+  const truePeakMatch = out.match(/Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS/);
   return {
     lufs: integrated ? Number(integrated[1]) : null,
-    truePeak: truePeak ? Number(truePeak[1]) : null,
+    truePeak: truePeakMatch ? Number(truePeakMatch[1]) : null,
   };
 }
 
