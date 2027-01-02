@@ -9,7 +9,11 @@ import '../design/creatoros_design_system.dart';
 import '../engine/design_engine.dart';
 import 'three_d_studio.dart';
 
-class DesignStudio extends StatefulWidget { const DesignStudio({super.key}); @override State<DesignStudio> createState()=>_DesignStudioState(); }
+class DesignStudio extends StatefulWidget {
+  final String? creationPreset;
+  const DesignStudio({super.key, this.creationPreset});
+  @override State<DesignStudio> createState()=>_DesignStudioState();
+}
 enum _Kind { text, shape, image }
 enum _Crop { cover, contain, fill }
 enum _FillType { solid, linear, radial }
@@ -33,12 +37,69 @@ class _DesignStudioState extends State<DesignStudio> {
   final GlobalKey _canvasKey=GlobalKey();
   final Set<String> selected={}; final List<_Asset> assets=[]; final List<_DesignObject> objects=[]; final List<_History> undoStack=[]; final List<_History> redoStack=[]; final Map<String,TextEditingController> textControllers={}; final Map<String,List<Map<String,dynamic>>> components={}; String activeBrand='CreatorOS'; Color brandPrimary=CreatorOSDesign.violet, brandAccent=CreatorOSDesign.cyan;
   bool _restoring=false;
-  _DesignStudioState(){ objects.addAll([
+  _DesignStudioState(){
+    objects.addAll([
     _DesignObject(id:'headline',name:'Headline',kind:_Kind.text,position:const Offset(82,72),size:const Size(540,64),text:'CREATE WITHOUT LIMITS',fontSize:32,fontWeight:FontWeight.w900),
     _DesignObject(id:'subtitle',name:'Subtitle',kind:_Kind.text,position:const Offset(84,145),size:const Size(430,44),text:'Professional design, made simple.',fontSize:17,color:const Color(0xFF334155)),
     _DesignObject(id:'shape',name:'Hero Shape',kind:_Kind.shape,position:const Offset(618,282),size:const Size(122,122),color:CreatorOSDesign.violet,shapeIcon:Icons.circle,fillType:_FillType.linear,shadow:true),
     _DesignObject(id:'logo',name:'Logo',kind:_Kind.text,position:const Offset(84,350),size:const Size(160,40),text:'CreatorOS',fontSize:20,fontWeight:FontWeight.w900,color:const Color(0xFF111827)),
-  ]); }
+  ]);
+    _applyGuidedPreset();
+  }
+
+  void _applyGuidedPreset(){
+    final p=widget.creationPreset;
+    if(p==null)return;
+    switch(p){
+      case 'YouTube thumbnail':
+        _setGuidedTemplate('YouTube Thumbnail');
+        break;
+      case 'Social media post':
+      case 'Advertisement':
+        _setGuidedTemplate('Social Post');
+        break;
+      case 'Poster / Flyer':
+        canvasWidth=1920; canvasHeight=1080; backgroundColor=Colors.white;
+        objects.clear();
+        objects.addAll([
+          _DesignObject(id:'poster_title',name:'Poster Headline',kind:_Kind.text,position:const Offset(120,150),size:const Size(1500,140),text:'YOUR EVENT TITLE',fontSize:72,fontWeight:FontWeight.w900,color:const Color(0xFF111827)),
+          _DesignObject(id:'poster_sub',name:'Poster Details',kind:_Kind.text,position:const Offset(124,330),size:const Size(1100,90),text:'Date • Time • Location',fontSize:32,color:const Color(0xFF334155)),
+          _DesignObject(id:'poster_accent',name:'Accent',kind:_Kind.shape,position:const Offset(124,470),size:const Size(320,18),color:brandPrimary,radius:9),
+        ]);
+        break;
+      case 'Logo / Brand visual':
+        canvasWidth=1080; canvasHeight=1080; backgroundColor=Colors.white;
+        objects.clear();
+        objects.addAll([
+          _DesignObject(id:'brand_mark',name:'Brand Mark',kind:_Kind.shape,position:const Offset(390,260),size:const Size(300,300),color:brandPrimary,shapeIcon:Icons.circle,fillType:_FillType.linear,gradientStart:brandPrimary,gradientEnd:brandAccent),
+          _DesignObject(id:'brand_name',name:'Brand Name',kind:_Kind.text,position:const Offset(190,620),size:const Size(700,100),text:'YOUR BRAND',fontSize:64,fontWeight:FontWeight.w900,textAlign:TextAlign.center,color:const Color(0xFF111827)),
+        ]);
+        break;
+      case 'Start from scratch':
+        objects.clear(); selected.clear(); canvasWidth=1920; canvasHeight=1080; backgroundColor=Colors.white;
+        break;
+    }
+    if(objects.isNotEmpty)selected.add(objects.first.id);
+  }
+
+  void _setGuidedTemplate(String name){
+    if(name=='YouTube Thumbnail'){
+      canvasWidth=1280; canvasHeight=720; backgroundColor=const Color(0xFF0F172A);
+      objects.clear();
+      objects.addAll([
+        _DesignObject(id:'guided_badge',name:'Badge',kind:_Kind.shape,position:const Offset(60,60),size:const Size(260,76),color:brandPrimary,radius:18,shadow:true),
+        _DesignObject(id:'guided_title',name:'Thumbnail Title',kind:_Kind.text,position:const Offset(60,190),size:const Size(900,220),text:'THE BIG IDEA',fontSize:92,fontWeight:FontWeight.w900,color:Colors.white),
+      ]);
+    }else{
+      canvasWidth=1080; canvasHeight=1080; backgroundColor=const Color(0xFF0B1020);
+      objects.clear();
+      objects.addAll([
+        _DesignObject(id:'guided_bg',name:'Social Card',kind:_Kind.shape,position:const Offset(0,0),size:const Size(1080,1080),color:brandPrimary,fillType:_FillType.linear,gradientStart:brandPrimary,gradientEnd:brandAccent,radius:0),
+        _DesignObject(id:'guided_title',name:'Headline',kind:_Kind.text,position:const Offset(90,120),size:const Size(800,150),text:'YOUR STORY STARTS HERE',fontSize:68,fontWeight:FontWeight.w900,color:Colors.white),
+        _DesignObject(id:'guided_sub',name:'Subtitle',kind:_Kind.text,position:const Offset(94,290),size:const Size(700,80),text:'Create something people remember.',fontSize:28,color:Colors.white),
+      ]);
+    }
+  }
   _DesignObject? get active=>selected.isEmpty?null:objects.where((o)=>selected.contains(o.id)).cast<_DesignObject?>().firstWhere((o)=>o!=null,orElse:()=>null);
   List<_DesignObject> get actives=>objects.where((o)=>selected.contains(o.id)).toList();
   @override void dispose(){for(final c in textControllers.values)c.dispose();super.dispose();}
