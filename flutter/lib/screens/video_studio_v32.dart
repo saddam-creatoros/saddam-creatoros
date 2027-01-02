@@ -252,7 +252,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
 
     backgroundColor:const Color(0xff09090b),
     appBar:AppBar(backgroundColor:const Color(0xff111114),title:const Tooltip(message:'Professional Video Studio',child:Text('CreatorOS • Video Studio',style:TextStyle(fontWeight:FontWeight.w800))),actions:[
-      IconButton(tooltip:'Undo',onPressed:e.undo,icon:const Icon(Icons.undo)),IconButton(tooltip:'Redo',onPressed:e.redo,icon:const Icon(Icons.redo)),IconButton(tooltip:'Open project',onPressed:openProject,icon:const Icon(Icons.folder_open_outlined)),IconButton(tooltip:'Recover autosave',onPressed:restoreAutosave,icon:const Icon(Icons.restore)),IconButton(tooltip:'Project name',onPressed:configureProjectName,icon:const Icon(Icons.drive_file_rename_outline)),IconButton(tooltip:'Save project',onPressed:saveProject,icon:const Icon(Icons.save_outlined)),
+      IconButton(tooltip:'Undo',onPressed:()=>setState(()=>e.undo()),icon:const Icon(Icons.undo)),IconButton(tooltip:'Redo',onPressed:()=>setState(()=>e.redo()),icon:const Icon(Icons.redo)),IconButton(tooltip:'Search tools',onPressed:_showToolSearch,icon:const Icon(Icons.search_rounded)),IconButton(tooltip:'Open project',onPressed:openProject,icon:const Icon(Icons.folder_open_outlined)),IconButton(tooltip:'Recover autosave',onPressed:restoreAutosave,icon:const Icon(Icons.restore)),IconButton(tooltip:'Project name',onPressed:configureProjectName,icon:const Icon(Icons.drive_file_rename_outline)),IconButton(tooltip:'Save project',onPressed:saveProject,icon:const Icon(Icons.save_outlined)),
       PopupMenuButton<String>(initialValue:resolution,onSelected:(v)=>setState(()=>resolution=v),itemBuilder:(_)=>['720p','1080p','4K'].map((v)=>PopupMenuItem(value:v,child:Text(v))).toList(),child:Padding(padding:const EdgeInsets.all(8),child:Text(resolution))),
       PopupMenuButton<String>(initialValue:format,onSelected:(v)=>setState(()=>format=v),itemBuilder:(_)=>['MP4'].map((v)=>PopupMenuItem(value:v,child:Text(v))).toList(),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Text(format))),
       if(output!=null) Padding(padding:const EdgeInsets.only(right:6),child:OutlinedButton.icon(onPressed:configureExportName,icon:const Icon(Icons.drive_file_rename_outline),label:const Text('Name'))),if(output!=null) Padding(padding:const EdgeInsets.only(right:8),child:OutlinedButton.icon(onPressed:downloadExport,icon:const Icon(Icons.download_outlined),label:const Text('Download'))),if(exportHistory.isNotEmpty) Padding(padding:const EdgeInsets.only(right:8),child:IconButton(tooltip:'Export history',onPressed:showExportHistory,icon:const Icon(Icons.history))),
@@ -296,6 +296,41 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   Widget _signed(String l,double v,double min,double max,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$l ${v.toStringAsFixed(2)}'),Slider(value:v.clamp(min,max),min:min,max:max,onChanged:f)]);
   Widget _slider(String l,double v,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(l),Slider(value:v.clamp(0,1),min:0,max:1,onChanged:f)]);
 
+  Future<void> _showToolSearch() async {
+    final actions = <({String name, String group, String description, IconData icon, VoidCallback run})>[
+      (name:'Import video',group:'Media',description:'Add a video clip to the timeline',icon:Icons.video_file,run:importVideo),
+      (name:'Import audio',group:'Media',description:'Add an audio clip to the timeline',icon:Icons.audiotrack,run:importAudio),
+      (name:'Add caption',group:'Text',description:'Add a caption at the current playhead',icon:Icons.subtitles,run:addCaption),
+      (name:'Split at playhead',group:'Edit',description:'Cut the selected clip at the playhead',icon:Icons.content_cut,run:()=>e.splitSelected()),
+      (name:'Duplicate selected',group:'Edit',description:'Duplicate the selected timeline clip',icon:Icons.copy_outlined,run:()=>e.duplicateSelected()),
+      (name:'Delete selected',group:'Edit',description:'Remove the selected timeline clip',icon:Icons.delete_outline,run:()=>e.deleteSelected()),
+      (name:'Undo',group:'Edit',description:'Undo the last project change',icon:Icons.undo,run:()=>e.undo()),
+      (name:'Redo',group:'Edit',description:'Redo the last undone change',icon:Icons.redo,run:()=>e.redo()),
+      (name:'Trim left',group:'Trim',description:'Trim 0.1 seconds from the left',icon:Icons.first_page,run:()=>e.trimSelectedLeft(const Duration(milliseconds:100))),
+      (name:'Trim right',group:'Trim',description:'Trim 0.1 seconds from the right',icon:Icons.last_page,run:()=>e.trimSelectedRight(const Duration(milliseconds:100))),
+      (name:'Move left',group:'Trim',description:'Nudge the selected clip left',icon:Icons.keyboard_arrow_left,run:()=>e.nudgeSelected(const Duration(milliseconds:-100))),
+      (name:'Move right',group:'Trim',description:'Nudge the selected clip right',icon:Icons.keyboard_arrow_right,run:()=>e.nudgeSelected(const Duration(milliseconds:100))),
+      (name:'Keyframe position',group:'Motion',description:'Toggle position keyframing',icon:Icons.my_location,run:()=>e.toggleKeyframe('x')),
+      (name:'Keyframe scale',group:'Motion',description:'Toggle scale keyframing',icon:Icons.zoom_in,run:()=>e.toggleKeyframe('scale')),
+      (name:'Keyframe opacity',group:'Motion',description:'Toggle opacity keyframing',icon:Icons.opacity,run:()=>e.toggleKeyframe('opacity')),
+      (name:'Keyframe rotation',group:'Motion',description:'Toggle rotation keyframing',icon:Icons.rotate_right,run:()=>e.toggleKeyframe('rotation')),
+      (name:'Mute audio',group:'Audio',description:'Mute or unmute the selected clip',icon:Icons.volume_off,run:()=>e.toggleMute()),
+      (name:'Toggle snapping',group:'Workflow',description:'Snap clips to useful timeline positions',icon:Icons.grid_3x3,run:()=>e.toggleSnapping()),
+      (name:'Toggle ripple editing',group:'Workflow',description:'Keep later clips moving with edits',icon:Icons.swap_horiz,run:()=>e.toggleRipple()),
+      (name:'Save project',group:'Project',description:'Save the editable CreatorOS project file',icon:Icons.save_outlined,run:saveProject),
+      (name:'Recover autosave',group:'Project',description:'Restore the latest local recovery snapshot',icon:Icons.restore,run:restoreAutosave),
+      (name:'Export / render',group:'Delivery',description:'Validate, render and prepare the final video',icon:Icons.file_upload_outlined,run:render),
+    ];
+    final selected = await showDialog<({String name, String group, String description, IconData icon, VoidCallback run})>(
+      context: context,
+      builder: (ctx) => _VideoToolSearchDialog(actions: actions),
+    );
+    if (selected != null && mounted) {
+      await selected.run();
+      if (mounted) setState(() => dirty = true);
+    }
+  }
+
   Future<void> _showToolCenter() async {
     await showModalBottomSheet<void>(
       context:context, backgroundColor:const Color(0xff111114), isScrollControlled:true,
@@ -330,6 +365,38 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
 
   Widget _bottomBar()=>Container(height:46,color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[SizedBox(width:220,child:LinearProgressIndicator(value: activeRenderId==null?0:renderProgress,minHeight:3)),const SizedBox(width:10),Text(status,style:const TextStyle(color:Colors.white54)),if(renderStartedAt!=null) ...[const SizedBox(width:8),Text('Elapsed ${DateTime.now().difference(renderStartedAt!).inSeconds}s',style:const TextStyle(fontSize:11,color:Colors.white38))],const SizedBox(width:12),Text(e.snapping?'SNAP':'FREE',style:const TextStyle(fontSize:11,color:Colors.white38)),const SizedBox(width:8),Text(e.rippleMode?'RIPPLE':'RIPPLE OFF',style:const TextStyle(fontSize:11,color:Colors.white38)),const SizedBox(width:12),Text('Playhead ${e.playhead.inMilliseconds/1000}s',style:const TextStyle(fontSize:11,color:Colors.white38)),const Spacer(),IconButton(tooltip:'Zoom out',onPressed:()=>e.setZoom(e.pixelsPerSecond-15),icon:const Icon(Icons.remove)),Text('${e.pixelsPerSecond.toInt()} px/s',style:const TextStyle(fontSize:11)),IconButton(tooltip:'Zoom in',onPressed:()=>e.setZoom(e.pixelsPerSecond+15),icon:const Icon(Icons.add)),const SizedBox(width:8),DropdownButton<String>(value:fps,underline:const SizedBox(),items:['24','30','60'].map((v)=>DropdownMenuItem(value:v,child:Text('$v FPS'))).toList(),onChanged:(v)=>setState(()=>fps=v??'30')),const SizedBox(width:14),DropdownButton<String>(value:quality,underline:const SizedBox(),items:['Standard','High','Ultra'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>quality=v??'High'))]));
   void _snack(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
+}
+
+class _VideoToolSearchDialog extends StatefulWidget {
+  final List<({String name, String group, String description, IconData icon, VoidCallback run})> actions;
+  const _VideoToolSearchDialog({required this.actions});
+  @override State<_VideoToolSearchDialog> createState()=>_VideoToolSearchDialogState();
+}
+
+class _VideoToolSearchDialogState extends State<_VideoToolSearchDialog> {
+  String query='';
+  @override Widget build(BuildContext context) {
+    final q=query.trim().toLowerCase();
+    final filtered=widget.actions.where((a)=>q.isEmpty || a.name.toLowerCase().contains(q) || a.group.toLowerCase().contains(q) || a.description.toLowerCase().contains(q)).toList();
+    return AlertDialog(
+      title: Row(children:[const Expanded(child:Text('Search video tools')),IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),
+      content: SizedBox(width:560,height:460,child:Column(children:[
+        TextField(autofocus:true,onChanged:(v)=>setState(()=>query=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Try split, caption, keyframe, export…',border:OutlineInputBorder())),
+        const SizedBox(height:10),
+        Expanded(child:filtered.isEmpty?const Center(child:Text('No matching tool found.')):ListView.separated(
+          itemCount:filtered.length,
+          separatorBuilder:(_,__)=>const Divider(height:1),
+          itemBuilder:(_,i){final item=filtered[i];return ListTile(
+            leading:CircleAvatar(backgroundColor:const Color(0x1fa78bfa),child:Icon(item.icon,color:const Color(0xffa78bfa))),
+            title:Text(item.name,style:const TextStyle(fontWeight:FontWeight.w800)),
+            subtitle:Text(item.group + ' • ' + item.description),
+            trailing:const Icon(Icons.chevron_right_rounded),
+            onTap:()=>Navigator.pop(context,item),
+          );},
+        )),
+      ])),
+    );
+  }
 }
 
 class SafeAreaPainter extends CustomPainter { @override void paint(Canvas c,Size s){final p=Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=Colors.white24;c.drawRect(Rect.fromLTWH(s.width*.05,s.height*.05,s.width*.9,s.height*.9),p);c.drawRect(Rect.fromLTWH(s.width*.1,s.height*.1,s.width*.8,s.height*.8),p);} @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false; }
