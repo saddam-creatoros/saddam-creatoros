@@ -99,20 +99,19 @@ class _CreatorHubState extends State<CreatorHub> {
     return Container(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: [CreatorOSDesign.violet, Color(0xff8d4dff)],
-        ),
+        color: CreatorOSDesign.surface3,
+        border: Border.all(color: CreatorOSDesign.border),
         boxShadow: [
           BoxShadow(
-            color: CreatorOSDesign.violet.withOpacity(.45),
-            blurRadius: 22,
-            spreadRadius: 2,
+            color: Color(0x33000000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
           )
         ],
       ),
       child: FloatingActionButton(
         elevation: 0,
-        backgroundColor: Colors.transparent,
+        backgroundColor: CreatorOSDesign.violet,
         onPressed: () => _openCreate(),
         child: const Icon(Icons.add, size: 34),
       ),
@@ -263,7 +262,8 @@ class _CreatorHubState extends State<CreatorHub> {
           const Spacer(),
         const Spacer(),
         IconButton(
-          onPressed: () {},
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notifications are not available yet.'))),
+          tooltip: 'Notifications',
           icon: const Icon(Icons.notifications_none_rounded),
         ),
         const SizedBox(width: 4),
@@ -337,7 +337,7 @@ Widget _hero(bool mobile) {
       (String, String, IconData, int) x, bool mobile) {
     return InkWell(
       borderRadius: BorderRadius.circular(24),
-      onTap: () => _setNav(x.$5),
+      onTap: () => _setNav(x.$4),
       child: Container(
         padding: EdgeInsets.all(mobile ? 15 : 20),
         decoration: BoxDecoration(
@@ -402,9 +402,8 @@ Widget _hero(bool mobile) {
             width: 58,
             height: 52,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xff26134e), Color(0xff16192a)],
-              ),
+              color: CreatorOSDesign.surface3,
+              border: Border.all(color: CreatorOSDesign.border),
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(x.$4, color: CreatorOSDesign.violet, size: 27),
