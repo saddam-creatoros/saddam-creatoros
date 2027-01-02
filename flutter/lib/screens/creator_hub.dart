@@ -746,18 +746,45 @@ Widget _hero(bool mobile) {
 
   void _openPresetStudio(int navIndex, String preset) {
     if (navIndex == 1) {
-      Navigator.push(context, MaterialPageRoute(
-        builder: (_) => VideoStudioV32(creationPreset: preset),
-      ));
+      Navigator.push(context, MaterialPageRoute(builder: (_) => VideoStudioV32(creationPreset: preset)));
       return;
     }
     if (navIndex == 2) {
-      Navigator.push(context, MaterialPageRoute(
-        builder: (_) => AudioStudioV57(creationPreset: preset),
-      ));
+      Navigator.push(context, MaterialPageRoute(builder: (_) => AudioStudioV57(creationPreset: preset)));
       return;
     }
-    _setNav(navIndex);
+    if (navIndex == 3) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => DesignStudio(creationPreset: preset)));
+      return;
+    }
+    if (navIndex == 4) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ThreeDStudio(creationPreset: preset)));
+      return;
+    }
+    if (navIndex == 5 && preset == 'Other AI tools') {
+      setState(() => nav = 5);
+      return;
+    }
+    _openGuidedAi(preset);
+  }
+
+  void _openGuidedAi(String goal) {
+    if (goal == 'Improve video quality') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoStudioV32(creationPreset: 'Improve video quality')));
+      return;
+    }
+    if (goal == 'Clean audio') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AudioStudioV57(creationPreset: 'Clean a recording')));
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('AI connection status'),
+        content: const Text('This AI action needs a connected AI backend. CreatorOS has not connected one yet, so this action is intentionally not presented as completed.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      ),
+    );
   }
 
   void _openGuidedCreate(String kind) {
@@ -794,19 +821,15 @@ Widget _hero(bool mobile) {
       ];
     } else if (normalized == '3d') {
       options = [
-        (title: '3D object', subtitle: 'Create or edit a single object', icon: Icons.category_outlined, nav: 4),
-        (title: '3D scene', subtitle: 'Build a complete scene', icon: Icons.landscape_outlined, nav: 4),
-        (title: 'Product visualization', subtitle: 'Present a product in 3D', icon: Icons.inventory_2_outlined, nav: 4),
-        (title: '3D animation', subtitle: 'Create motion and animated scenes', icon: Icons.animation_outlined, nav: 4),
-        (title: 'Start from scratch', subtitle: 'Open the full 3D workspace', icon: Icons.edit_note_outlined, nav: 4),
+        (title: '3D object', subtitle: 'Start with a ready 3D object', icon: Icons.category_outlined, nav: 4),
+        (title: '3D scene', subtitle: 'Start with a cube and sphere scene', icon: Icons.landscape_outlined, nav: 4),
+        (title: 'Start from scratch', subtitle: 'Open the full 3D workspace with an empty scene', icon: Icons.edit_note_outlined, nav: 4),
       ];
     } else if (normalized == 'ai') {
       options = [
-        (title: 'Improve video quality', subtitle: 'Upscale, sharpen, stabilize and enhance', icon: Icons.hd, nav: 5),
-        (title: 'Clean audio', subtitle: 'Reduce noise and improve voice clarity', icon: Icons.graphic_eq, nav: 5),
-        (title: 'Remove background', subtitle: 'Separate a subject from its background', icon: Icons.person_remove_outlined, nav: 5),
-        (title: 'Generate content', subtitle: 'Create text, images or creative ideas', icon: Icons.auto_awesome_outlined, nav: 5),
-        (title: 'AI assistant', subtitle: 'Get guided help with your creative task', icon: Icons.chat_bubble_outline, nav: 5),
+        (title: 'Improve video quality', subtitle: 'Open the real video enhancement workspace', icon: Icons.hd, nav: 5),
+        (title: 'Clean audio', subtitle: 'Open the real audio cleanup workspace', icon: Icons.graphic_eq, nav: 5),
+        (title: 'Other AI tools', subtitle: 'See AI tools and connection status', icon: Icons.auto_awesome_outlined, nav: 5),
       ];
     } else {
       options = [
