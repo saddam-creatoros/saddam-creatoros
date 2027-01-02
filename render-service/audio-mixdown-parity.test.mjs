@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const backend = await readFile(new URL('./production-server.mjs', import.meta.url), 'utf8');
+const studio = await readFile(new URL('../flutter/lib/screens/audio_studio_v57.dart', import.meta.url), 'utf8');
+
+const checks = [
+  ['clip speed uses atempo', backend.includes('projectAtempo(speed).join')],
+  ['clip fades are duration-clamped', backend.includes('Math.min(10,clipDuration,Number(c.fadeIn))') && backend.includes('const fadeOut=Math.min(10,clipDuration,Number(c.fadeOut))')],
+  ['tone EQ mapping exists', backend.includes('equalizer=f=1000:t=q:w=1:g=')],
+  ['compression mapping exists', backend.includes('acompressor=threshold=-24dB:ratio=')],
+  ['gate mapping exists', backend.includes('agate=threshold=')],
+  ['clip limiter mapping exists', backend.includes('alimiter=limit=')],
+  ['room/echo mapping exists', backend.includes('aecho=0.8:0.88:')],
+  ['voice ducking sidechain exists', backend.includes('sidechaincompress=threshold=0.1')],
+  ['master limiter exists', backend.includes('[mastergain]alimiter=')],
+  ['loudness normalization exists', backend.includes('[masterlimited]loudnorm=')],
+  ['deterministic stereo output exists', backend.includes('aformat=sample_rates=48000:channel_layouts=stereo[aoutready]')],
+  ['WAV output is PCM 48 kHz', backend.includes("'pcm_s16le','-ar','48000'")],
+  ['MP3 output is 320 kbps', backend.includes("'libmp3lame','-b:a','320k'")],
+  ['M4A output is explicit MP4/AAC', backend.includes("'-f','mp4','-c:a','aac','-b:a','256k'")],
+  ['studio exposes honest tone EQ label', studio.includes("Tone EQ • 1 kHz")],
+  ['studio exposes honest room/echo label', studio.includes("Room / Echo")],
+  ['studio project schema is V57', studio.includes("const data={'version':57") && studio.includes("'version':57")),
+];
+
+for (const [name, ok] of checks) assert.ok(ok, name);
+console.log('CreatorOS audio mixdown parity checks: PASS');
+console.log(`${checks.length}/${checks.length} deterministic source checks passed.`);
