@@ -17,9 +17,10 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 - Video Studio now exposes a beginner-readable Audio for your video workflow with Import audio, Extract audio from video, Replace video sound, and Remove original sound.
 - Extracted audio is inserted as an independent audio timeline clip at the source video's start, with the original video sound muted so there is no accidental double playback; the extracted clip can then be moved, trimmed, split or reused on another video.
 - Replacement audio is imported with real duration metadata and placed at the selected video's start while the original video sound is muted.
-- Audio import duration no longer uses the old fixed 10-minute assumption; duration is resolved through the audio player with a compatibility fallback when metadata is unavailable.
+- Audio import/replacement duration no longer uses the old fixed 10-minute assumption; local files are probed directly through just_audio, remote sources use URL metadata, and a compatibility fallback remains only when metadata is unavailable.
 - Production render upload MIME mapping now preserves WAV as audio/wav.
 - Deterministic source parity coverage was added in render-service/video-audio-extraction-parity.test.mjs.
+- Runtime FFmpeg QA was added in render-service/video-audio-extraction-runtime.test.mjs and successfully exercised locally with FFmpeg 7.1.5: extracted WAV is PCM s16le, stereo, 48 kHz and preserves the 2-second source duration within QA tolerance.
 - Research confirms this is the expected creator-editor pattern: CapCut and Premiere expose separate/extract audio workflows, while separate tracks allow audio to be moved, trimmed, muted and reused independently.
 
 ### Implemented in this pass
