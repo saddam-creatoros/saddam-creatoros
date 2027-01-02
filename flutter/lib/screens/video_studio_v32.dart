@@ -26,6 +26,8 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   final Map<String,String> localFiles = {};
   final Map<String,List<int>> webFiles = {};
   String? activeRenderId;
+  bool productionRender = false;
+  final Map<String,String> productionAssetIds = {};
   double renderProgress = 0;
   Timer? autosaveTimer;
   VideoPlayerController? controller;
@@ -254,37 +256,101 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(bytes, f.name);
       final id=DateTime.now().microsecondsSinceEpoch.toString();
       final c=EditorClip(id:id,name:f.name,kind:TrackKind.audio,sourceDuration:const Duration(minutes:10),sourcePath:remote);
-      e.addClip(c,'a1'); setState(()=>status='Audio added');
+      e.addClip(c,'a1');
+      webFiles[id]=bytes;
+      setState(()=>status='Audio added');
     }catch(x){setState(()=>status='Audio import failed: $x');}
   }
 
   Future<void> render() async {
     final local=ProjectValidator.validate(e,resolution:resolution,fps:int.parse(fps),quality:quality);
-    if(!local.isValid){setState(()=>status='Export blocked: ${local.errors.first}');return;}
+    if(!local.isValid){setState(()=>status='Export blocked: \${local.errors.first}');return;}
     setState(()=>status='Checking project…');
     try{
-      final project=e.saveProjectJson(resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName);
-      final check=await api.preflight(project);
-      if(check['ok']!=true){final errors=(check['errors'] as List? ?? const []).join(' • ');setState(()=>status='Export blocked: $errors');return;}
-      setState(()=>status='Submitting $resolution • ${fps}fps • $quality…');
-      final id=await api.render(project);
+      final projectJson=e.saveProjectJson(resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName);
+      final project=ProjectIO.inspect(projectJson);
+      final prefs=await SharedPreferences.getInstance();
+      final token=prefs.getString('creatoros_token');
+      final media=e.tracks.where((t)=>t.kind==TrackKind.video||t.kind==TrackKind.audio||t.kind==TrackKind.overlay).expand((t)=>t.clips).toList();
+      final canUseProduction=token!=null && token.isNotEmpty && media.every((c)=>webFiles[c.id]?.isNotEmpty==true);
+
+      if(canUseProduction){
+        final production=CreatorOSProductionApiV63(token:token);
+        final mappings=<Map<String,String>>[];
+        setState(()=>status='Preparing production render…');
+        for(final clip in media){
+          var assetId=productionAssetIds[clip.id];
+          if(assetId==null){
+            final bytes=webFiles[clip.id]!;
+            final mime=clip.kind==TrackKind.video?'video/mp4':'audio/mpeg';
+            final uploaded=await production.uploadAsset(name:clip.name,mimeType:mime,bytes:Uint8List.fromList(bytes));
+            assetId=uploaded['id']?.toString() ?? uploaded['assetId']?.toString();
+            if(assetId==null) throw Exception('Production asset upload did not return an asset id.');
+            productionAssetIds[clip.id]=assetId;
+          }
+          mappings.add({'clipId':clip.id,'assetId':assetId});
+        }
+        final submitted=await production.renderProject(project,mappings);
+        final id=submitted['id']?.toString();
+        if(id==null) throw Exception('Production render job was not created.');
+        renderStartedAt=DateTime.now();
+        activeRenderId=id; productionRender=true; renderProgress=0; poll?.cancel();
+        setState(()=>status='Production render queued • 0%');
+        poll=Timer.periodic(const Duration(seconds:1),(t)async{
+          try{
+            final j=await production.job(id);
+            final p=((j['progress'] as num?)?.toDouble() ?? 0)/100;
+            final state=j['status']?.toString()??'running';
+            if(mounted)setState(()=>{status='Production render • \${(p*100).toStringAsFixed(0)}%',renderProgress:p});
+            if(state=='completed'){
+              output=j['downloadUrl']?.toString();
+              renderStartedAt=null;t.cancel();activeRenderId=null;productionRender=false;renderProgress=1;
+              if(mounted)setState(()=>status='Production render complete • Ready to download');
+            }else if(state=='failed'||state=='cancelled'){
+              t.cancel();activeRenderId=null;productionRender=false;renderStartedAt=null;
+              if(mounted)setState(()=>status='Production render \$state');
+            }
+          }catch(x){}
+        });
+        return;
+      }
+
+      if(token==null || token.isEmpty){
+        setState(()=>status='Production render unavailable without sign-in • Using local render');
+      }else{
+        setState(()=>status='Some media is not available for cloud render • Using existing render');
+      }
+      final check=await api.preflight(projectJson);
+      if(check['ok']!=true){final errors=(check['errors'] as List? ?? const []).join(' • ');setState(()=>status='Export blocked: \$errors');return;}
+      setState(()=>status='Submitting \$resolution • \${fps}fps • \$quality…');
+      final id=await api.render(projectJson);
       renderStartedAt=DateTime.now();
-      activeRenderId=id; renderProgress=0; poll?.cancel();
+      activeRenderId=id; productionRender=false; renderProgress=0; poll?.cancel();
       poll=Timer.periodic(const Duration(seconds:1),(t)async{
         try{final j=await api.job(id);
           final p=(j['progress'] as num?)?.toDouble() ?? 0;
-          if(mounted)setState(()=>{status='${j['status']} • ${(p*100).toStringAsFixed(0)}%', renderProgress=p});
-          if(j['status']=='done'){output='${api.baseUrl}${j['output']}'; renderStartedAt=null;t.cancel();activeRenderId=null;renderProgress=1;if(mounted)setState(()=>status='Render complete • Ready to download');}
-          if(j['status']=='error' || j['status']=='cancelled'){t.cancel();activeRenderId=null;renderStartedAt=null;if(mounted)setState(()=>status='Render ${j['status']}');}
+          if(mounted)setState(()=>{status='\${j['status']} • \${(p*100).toStringAsFixed(0)}%',renderProgress:p});
+          if(j['status']=='done'){output='\${api.baseUrl}\${j['output']}'; renderStartedAt=null;t.cancel();activeRenderId=null;renderProgress=1;if(mounted)setState(()=>status='Render complete • Ready to download');}
+          if(j['status']=='error' || j['status']=='cancelled'){t.cancel();activeRenderId=null;renderStartedAt=null;if(mounted)setState(()=>status='Render \${j['status']}');}
         }catch(x){}
       });
-    }catch(x){setState(()=>status='Render failed: $x');}
+    }catch(x){setState(()=>status='Render failed: \$x');}
   }
 
   Future<void> cancelRender() async {
     final id=activeRenderId; if(id==null)return;
-    try { await api.cancel(id); poll?.cancel(); activeRenderId=null; if(mounted)setState(()=>status='Render cancelled'); }
-    catch(x){ if(mounted)setState(()=>status='Cancel failed: $x'); }
+    try {
+      if(productionRender){
+        final prefs=await SharedPreferences.getInstance();
+        final token=prefs.getString('creatoros_token');
+        if(token==null || token.isEmpty) throw Exception('Sign in required to cancel production render.');
+        await CreatorOSProductionApiV63(token:token).cancelJob(id);
+      }else{
+        await api.cancel(id);
+      }
+      poll?.cancel(); activeRenderId=null; productionRender=false;
+      if(mounted)setState(()=>status='Render cancelled');
+    }catch(x){ if(mounted)setState(()=>status='Cancel failed: $x'); }
   }
 
   Future<void> downloadExport() async {
