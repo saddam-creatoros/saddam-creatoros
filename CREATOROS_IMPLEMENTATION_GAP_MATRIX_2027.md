@@ -109,7 +109,7 @@ No feature is considered complete until its UI, engine, persistence, preview and
 
 P0-A: Production processing unification
 
-> Current progress: video AI enhancement, production audio cleaning, and authenticated project rendering are connected; full audio mixdown/mastering and broader project persistence remain migration work.
+> Current progress: video AI enhancement, production audio cleaning, authenticated project rendering, and eligible production audio mixdown are connected; advanced audio parity and broader project persistence remain migration work.
 P0-B: Global Undo/Redo + command system
 P0-C: Video render/compositor integration — production project route is now connected; motion keyframes and verified blend modes are preserved; remaining work is true cross-clip transition parity, broader feature verification and fallback retirement.
 P0-D: Audio engine integration
