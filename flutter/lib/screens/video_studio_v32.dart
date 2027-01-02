@@ -322,6 +322,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     color:const Color(0xff111114),
     child:Column(children:[
       _tool(Icons.video_file,'Import',importVideo),
+      _tool(Icons.lightbulb_outline,'Guide',_showBeginnerGuide),
       _tool(Icons.audiotrack,'Audio',importAudio),
       _tool(Icons.subtitles,'Caption',addCaption),
       _tool(Icons.tune,'Tools',_showToolCenter),
@@ -342,6 +343,54 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       const Divider(),Expanded(child:_inspector()),
     ])))));
   }
+
+  Future<void> _showBeginnerGuide() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xff111114),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18,18,18,24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth:720,maxHeight:620),
+            child: ListView(children:[
+              Row(children:[
+                const Expanded(child:Text('Make your video',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900))),
+                IconButton(tooltip:'Close',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close)),
+              ]),
+              const SizedBox(height:6),
+              const Text('You do not need to know editing terms. Follow the outcome you want, then use the professional tools when you need more control.',style:TextStyle(color:Colors.white60)),
+              const SizedBox(height:18),
+              _guideStep(ctx,'1','Bring in your footage','Start with a video from your device.',Icons.video_file_outlined,importVideo),
+              _guideStep(ctx,'2','Clean up the story','Select a clip, move the playhead, then split, trim or delete what you do not need.',Icons.content_cut,()=>_showToolCenter()),
+              _guideStep(ctx,'3','Make it understandable','Add captions or audio. CreatorOS keeps these actions visible without requiring editing terminology.',Icons.subtitles,addCaption),
+              _guideStep(ctx,'4','Finish & export','Choose resolution and quality, then export when the preview looks right.',Icons.ios_share,render),
+              const SizedBox(height:10),
+              const Text('Professional controls remain available in Inspector, Tool Center and keyboard shortcuts.',style:TextStyle(color:Colors.white38,fontSize:11)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _guideStep(BuildContext ctx,String number,String title,String body,IconData icon,VoidCallback action)=>Container(
+    margin:const EdgeInsets.only(bottom:10),
+    padding:const EdgeInsets.all(14),
+    decoration:BoxDecoration(color:const Color(0xff18181d),borderRadius:BorderRadius.circular(16),border:Border.all(color:Colors.white10)),
+    child:Row(children:[
+      CircleAvatar(radius:15,child:Text(number)),
+      const SizedBox(width:12),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),
+        const SizedBox(height:4),
+        Text(body,style:const TextStyle(color:Colors.white54,fontSize:12)),
+      ])),
+      const SizedBox(width:8),
+      OutlinedButton.icon(onPressed:(){Navigator.pop(ctx);action();},icon:Icon(icon,size:17),label:Text(title)),
+    ]),
+  );
 
   Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Start with your footage',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('Import a video, then trim, caption, enhance and export.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:12)),const SizedBox(height:12),FilledButton.icon(onPressed:importVideo,icon:const Icon(Icons.video_file_outlined),label:const Text('Import video'))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
   Widget _round(IconData i,VoidCallback f)=>Material(color:Colors.white12,borderRadius:BorderRadius.circular(30),child:InkWell(onTap:f,borderRadius:BorderRadius.circular(30),child:Padding(padding:const EdgeInsets.all(10),child:Icon(i,color:Colors.white))));
