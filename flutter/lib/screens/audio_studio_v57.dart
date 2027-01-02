@@ -41,9 +41,97 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
   final snapshots=<Map<String,dynamic>>[];
   final commentController=TextEditingController();
   final collaboratorController=TextEditingController();
+
+  // Professional non-destructive history. Audio edits are stored as project snapshots.
+  final List<Map<String,dynamic>> _undoHistory=<Map<String,dynamic>>[];
+  final List<Map<String,dynamic>> _redoHistory=<Map<String,dynamic>>[];
+  String _lastHistoryFingerprint='';
+  Map<String,dynamic>? _lastHistorySnapshot;
+  bool _historyPrimed=false;
+  bool _historyApplying=false;
+  static const int _maxHistory=100;
   final collaboratorRoleController=TextEditingController(text:'Editor');
   AudioTrackV49? get track=>tracks.isEmpty?null:tracks[math.min(selectedTrack,tracks.length-1)]; AudioClipV49? get active=>track==null||selectedClip<0||selectedClip>=track!.clips.length?null:track!.clips[selectedClip];
   @override void initState(){super.initState(); _addTrack(); _startRealtime(); _startPresence(); _startAutosave();}
+
+  Map<String,dynamic> _historySnapshot()=>jsonDecode(jsonEncode(_projectPayload())) as Map<String,dynamic>;
+
+  void _primeHistory(){
+    if(_historyPrimed)return;
+    _lastHistorySnapshot=_historySnapshot();
+    _lastHistoryFingerprint=jsonEncode(_lastHistorySnapshot);
+    _historyPrimed=true;
+  }
+
+  void _captureHistory(){
+    _primeHistory();
+    if(_historyApplying)return;
+    final now=_historySnapshot();
+    final fp=jsonEncode(now);
+    if(fp==_lastHistoryFingerprint)return;
+    if(_lastHistorySnapshot!=null){
+      _undoHistory.add(_lastHistorySnapshot!);
+      if(_undoHistory.length>_maxHistory)_undoHistory.removeAt(0);
+    }
+    _redoHistory.clear();
+    _lastHistorySnapshot=now;
+    _lastHistoryFingerprint=fp;
+  }
+
+  void _restoreHistorySnapshot(Map<String,dynamic> snapshot){
+    final p=Map<String,dynamic>.from(snapshot);
+    _historyApplying=true;
+    try{
+      tracks..clear()..addAll(((p['tracks']??[]) as List).map((x)=>AudioTrackV49.fromJson(Map<String,dynamic>.from(x))));
+      final m=Map<String,dynamic>.from(p['master']??{});
+      masterGain=(m['gain']??1).toDouble();
+      masterLimiter=(m['limiter']??.15).toDouble();
+      targetLufs=(m['targetLufs']??-14).toDouble();
+      targetTruePeak=(m['targetTruePeak']??-1.0).toDouble();
+      masteringEnabled=m['masteringEnabled']??true;
+      for(final b in ['Voice','Music','SFX','Master']){
+        busGain[b]=(m['busGain']?[b]??1).toDouble();
+        busPan[b]=(m['busPan']?[b]??0).toDouble();
+        busMute[b]=m['busMute']?[b]??false;
+      }
+      selectedTrack=tracks.isEmpty?0:math.min(selectedTrack,tracks.length-1);
+      selectedClip=(track==null||track!.clips.isEmpty)?-1:math.min(selectedClip,track!.clips.length-1);
+      _lastHistorySnapshot=_historySnapshot();
+      _lastHistoryFingerprint=jsonEncode(_lastHistorySnapshot);
+      dirty=true;
+    }finally{_historyApplying=false;}
+  }
+
+  void undoEdit(){
+    if(_undoHistory.isEmpty){setState(()=>status='Nothing to undo');return;}
+    final current=_historySnapshot();
+    final target=_undoHistory.removeLast();
+    _redoHistory.add(current);
+    _restoreHistorySnapshot(target);
+    setState(()=>status='Undo • ${_undoHistory.length} step(s) remaining');
+  }
+
+  void redoEdit(){
+    if(_redoHistory.isEmpty){setState(()=>status='Nothing to redo');return;}
+    final current=_historySnapshot();
+    final target=_redoHistory.removeLast();
+    _undoHistory.add(current);
+    _restoreHistorySnapshot(target);
+    setState(()=>status='Redo • ${_redoHistory.length} step(s) remaining');
+  }
+
+  Future<void> recoverAutosave() async {
+    try{
+      final sp=await SharedPreferences.getInstance();
+      final raw=sp.getString('creatoros_v57_pending_$sessionId');
+      if(raw==null){setState(()=>status='No local recovery snapshot found');return;}
+      final root=jsonDecode(raw) as Map<String,dynamic>;
+      final p=Map<String,dynamic>.from(root['project']??{});
+      _restoreHistorySnapshot(p);
+      setState(()=>status='Recovered latest offline autosave');
+    }catch(e){setState(()=>status='Recovery failed: $e');}
+  }
+
   @override void dispose(){realtimeSub?.cancel();presenceTimer?.cancel();autosaveTimer?.cancel();ticker?.cancel();meterTimer?.cancel();recorder.dispose();player.dispose();commentController.dispose();collaboratorController.dispose();collaboratorRoleController.dispose();super.dispose();}
   Future<void> _startRealtime() async {
     await realtimeSub?.cancel();
@@ -126,14 +214,64 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
     try { final d=pendingRemote??await collabApi.getSession(sessionId); pendingRemote=null; sessionVersion=(d['version'] as num?)?.toInt()??1; final p=Map<String,dynamic>.from(d['project']??{}); if(p['tracks'] is List){tracks..clear()..addAll((p['tracks'] as List).map((x)=>AudioTrackV49.fromJson(Map<String,dynamic>.from(x))));} collaborators..clear()..addAll(((d['collaborators']??[]) as List).map((x)=>Map<String,dynamic>.from(x))); comments..clear()..addAll(((d['comments']??[]) as List).map((x)=>Map<String,dynamic>.from(x))); snapshots..clear()..addAll(((d['snapshots']??[]) as List).map((x)=>Map<String,dynamic>.from(x))); setState(()=>status='Remote session loaded • v$sessionVersion'); }
     catch(e){setState(()=>status='Load remote failed: $e');} finally{if(mounted)setState(()=>syncBusy=false);}
   }
-  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:CreatorOSDesign.bg,appBar:AppBar(backgroundColor:CreatorOSDesign.surface,title:Text('Audio Studio • V57 Production Collaboration',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(tooltip:'Collaboration Session',onPressed:_sessionDialog,icon:const Icon(Icons.groups_outlined)),IconButton(tooltip:'Open Project',onPressed:openProject,icon:const Icon(Icons.folder_open)),IconButton(tooltip:'Save Project',onPressed:saveProject,icon:const Icon(Icons.save_outlined)),IconButton(tooltip:recording?'Stop Recording':'Record Voiceover',onPressed:toggleRecord,icon:Icon(recording?Icons.stop_circle:Icons.mic)),IconButton(tooltip:syncBusy?'Syncing':(offlineQueued?'Sync queued changes':'Sync Session'),onPressed:syncBusy?null:_syncSession,icon:Icon(syncBusy?Icons.sync:Icons.cloud_upload_outlined)),IconButton(tooltip:'Load Remote Session',onPressed:syncBusy?null:_pullSession,icon:const Icon(Icons.cloud_download_outlined)),Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Row(children:[Icon(Icons.circle,size:9,color:realtimeConnected?Colors.green:Colors.orange),const SizedBox(width:5),Text(realtimeConnected?(offlineQueued?'Live • queued':'Live'):'Offline',style:const TextStyle(fontSize:11,color:CreatorOSDesign.muted))])),IconButton(tooltip:'Online collaborators',onPressed:_sessionDialog,icon:Badge(label:Text('${onlinePresence.length}'),child:const Icon(Icons.people_alt_outlined))),PopupMenuButton<String>(onSelected:(v)=>setState(()=>exportFormat=v),itemBuilder:(_)=>['WAV','MP3','M4A'].map((x)=>PopupMenuItem(value:x,child:Text(x))).toList(),child:const Padding(padding:EdgeInsets.all(12),child:Icon(Icons.download_outlined)))]),body:Column(children:[Expanded(child:Row(children:[Expanded(child:_workspace()),SizedBox(width:330,child:_inspector())])),_bottom()]),floatingActionButton:FloatingActionButton.extended(onPressed:importAudio,icon:const Icon(Icons.library_add),label:const Text('Import Audio')));
+  @override
+  Widget build(BuildContext context){
+    _captureHistory();
+    final width=MediaQuery.sizeOf(context).width;
+    final compact=width<1180;
+    final mobile=width<760;
+    return Scaffold(
+      backgroundColor:CreatorOSDesign.bg,
+      appBar:AppBar(
+        backgroundColor:CreatorOSDesign.surface,
+        title:Text(mobile?'Audio Studio':'Audio Studio • Production',style:const TextStyle(fontWeight:FontWeight.w900)),
+        actions:[
+          IconButton(tooltip:'Undo',onPressed:_undoHistory.isEmpty?null:undoEdit,icon:const Icon(Icons.undo)),
+          IconButton(tooltip:'Redo',onPressed:_redoHistory.isEmpty?null:redoEdit,icon:const Icon(Icons.redo)),
+          if(!mobile)IconButton(tooltip:'Recover Autosave',onPressed:recoverAutosave,icon:const Icon(Icons.restore)),
+          IconButton(tooltip:'Collaboration Session',onPressed:_sessionDialog,icon:const Icon(Icons.groups_outlined)),
+          IconButton(tooltip:'Open Project',onPressed:openProject,icon:const Icon(Icons.folder_open)),
+          if(!mobile)IconButton(tooltip:'Save Project',onPressed:saveProject,icon:const Icon(Icons.save_outlined)),
+          IconButton(tooltip:recording?'Stop Recording':'Record Voiceover',onPressed:toggleRecord,icon:Icon(recording?Icons.stop_circle:Icons.mic)),
+          PopupMenuButton<String>(
+            onSelected:(v){
+              if(v=='recover') recoverAutosave();
+              else if(v=='save') saveProject();
+              else if(v=='sync') _syncSession();
+              else setState(()=>exportFormat=v);
+            },
+            itemBuilder:(_)=>[
+              const PopupMenuItem(value:'WAV',child:Text('Export WAV')),
+              const PopupMenuItem(value:'MP3',child:Text('Export MP3')),
+              const PopupMenuItem(value:'M4A',child:Text('Export M4A')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value:'recover',child:Text('Recover Autosave')),
+              const PopupMenuItem(value:'save',child:Text('Save Project')),
+              const PopupMenuItem(value:'sync',child:Text('Sync Session')),
+            ],
+            child:const Padding(padding:EdgeInsets.all(12),child:Icon(Icons.more_vert)),
+          ),
+        ],
+      ),
+      body:mobile
+        ? Column(children:[Expanded(child:_workspace()),_mobileInspector(),_bottom()])
+        : Column(children:[Expanded(child:Row(children:[Expanded(child:_workspace()),SizedBox(width:compact?280:330,child:_inspector())])),_bottom()]),
+      floatingActionButton:FloatingActionButton.extended(onPressed:importAudio,icon:const Icon(Icons.library_add),label:Text(mobile?'Import':'Import Audio')),
+    );
+  }
+
+  Widget _mobileInspector()=>Container(
+    constraints:const BoxConstraints(maxHeight:280),
+    decoration:BoxDecoration(color:CreatorOSDesign.surface,border:Border(top:BorderSide(color:CreatorOSDesign.border))),
+    child:ExpansionTile(title:const Text('Inspector',style:TextStyle(fontWeight:FontWeight.w800)),children:[SizedBox(height:240,child:_inspector())]),
+  );
   Widget _workspace()=>Column(children:[Container(height:180,margin:const EdgeInsets.all(16),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:CreatorOSDesign.border)),child:Column(children:[Padding(padding:const EdgeInsets.all(14),child:Row(children:[const Icon(Icons.graphic_eq,color:CreatorOSDesign.cyan),const SizedBox(width:10),Text('MASTER BUS',style:TextStyle(fontWeight:FontWeight.w900)),const Spacer(),Text(_fmt(playhead),style:const TextStyle(fontFeatures:[FontFeature.tabularFigures()])),IconButton(onPressed:()=>setState(()=>playhead=math.max(0,playhead-1)),icon:const Icon(Icons.skip_previous)),IconButton(onPressed:()=>setState(()=>playhead+=1),icon:const Icon(Icons.skip_next))])),Expanded(child:Row(children:[Expanded(child:CustomPaint(painter:_WavePainter(peaks:active==null?const []:waveforms[active!.id]??const [],color:CreatorOSDesign.violet),child:Container())),SizedBox(width:130,child:_Meter(level:meterLevel))]))])),Expanded(child:_timeline())]);
-  Widget _timeline()=>Container(margin:const EdgeInsets.fromLTRB(16,0,16,16),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:CreatorOSDesign.border)),child:Column(children:[Padding(padding:const EdgeInsets.all(10),child:Row(children:[const Text('MULTI-TRACK MIXER • V55',style:TextStyle(fontWeight:FontWeight.w900,fontSize:12)),const SizedBox(width:12),IconButton(tooltip:'Add track',onPressed:()=>setState(_addTrack),icon:const Icon(Icons.add_box_outlined)),IconButton(tooltip:'Split',onPressed:split,icon:const Icon(Icons.content_cut)),IconButton(tooltip:'Delete clip',onPressed:deleteClip,icon:const Icon(Icons.delete_outline)),const Spacer(),IconButton(onPressed:()=>setState(()=>zoom=(zoom+.25).clamp(.5,4)),icon:const Icon(Icons.zoom_in)),IconButton(onPressed:()=>setState(()=>zoom=(zoom-.25).clamp(.5,4)),icon:const Icon(Icons.zoom_out))])),const Divider(height:1),Expanded(child:ListView.builder(itemCount:tracks.length,itemBuilder:(ctx,i)=>_trackRow(i))) ]));
+  Widget _timeline()=>Container(margin:const EdgeInsets.fromLTRB(16,0,16,16),decoration:BoxDecoration(color:CreatorOSDesign.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:CreatorOSDesign.border)),child:Column(children:[Padding(padding:const EdgeInsets.all(10),child:Row(children:[const Text('MULTI-TRACK MIXER • PRO',style:TextStyle(fontWeight:FontWeight.w900,fontSize:12)),const SizedBox(width:12),IconButton(tooltip:'Add track',onPressed:()=>setState(_addTrack),icon:const Icon(Icons.add_box_outlined)),IconButton(tooltip:'Split',onPressed:split,icon:const Icon(Icons.content_cut)),IconButton(tooltip:'Delete clip',onPressed:deleteClip,icon:const Icon(Icons.delete_outline)),const Spacer(),IconButton(onPressed:()=>setState(()=>zoom=(zoom+.25).clamp(.5,4)),icon:const Icon(Icons.zoom_in)),IconButton(onPressed:()=>setState(()=>zoom=(zoom-.25).clamp(.5,4)),icon:const Icon(Icons.zoom_out))])),const Divider(height:1),Expanded(child:ListView.builder(itemCount:tracks.length,itemBuilder:(ctx,i)=>_trackRow(i))) ]));
   Widget _trackRow(int i){final t=tracks[i];final selected=i==selectedTrack;return Container(height:112,margin:const EdgeInsets.fromLTRB(8,7,8,0),decoration:BoxDecoration(color:selected?CreatorOSDesign.violet.withOpacity(.08):CreatorOSDesign.surface2,borderRadius:BorderRadius.circular(14),border:Border.all(color:selected?CreatorOSDesign.violet:CreatorOSDesign.border)),child:Row(children:[GestureDetector(onTap:()=>setState(() { selectedTrack=i; selectedClip=-1; }),child:SizedBox(width:170,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Icon(Icons.drag_indicator,color:CreatorOSDesign.muted),Expanded(child:Text(t.name,style:const TextStyle(fontWeight:FontWeight.w800),overflow:TextOverflow.ellipsis)),IconButton(onPressed:()=>setState(()=>t.muted=!t.muted),icon:Icon(t.muted?Icons.volume_off:Icons.volume_up,size:18)),IconButton(onPressed:()=>setState(()=>t.solo=!t.solo),icon:Icon(Icons.headphones,size:18,color:t.solo?CreatorOSDesign.cyan:null))]),Row(children:[Expanded(child:Slider(value:t.volume,min:0,max:2,onChanged:(v)=>setState(()=>t.volume=v))),IconButton(onPressed:()=>setState(()=>t.locked=!t.locked),icon:Icon(t.locked?Icons.lock:Icons.lock_open,size:18))])]))),Expanded(child:Stack(children:[Positioned.fill(child:CustomPaint(painter:_GridPainter())),for(int j=0;j<t.clips.length;j++)_clip(i,t,j)]))]));}
   Widget _clip(int trackIndex,AudioClipV49 c,int j){final is=selectedTrack==trackIndex&&j==selectedClip;final left=c.start*45*zoom;final width=math.max(120,c.duration*45*zoom);return Positioned(left:left+6,top:16,width:width,height:80,child:GestureDetector(onTap:()=>setState(() { selectedTrack=trackIndex; selectedClip=j; }),onHorizontalDragUpdate:(d)=>setState(() { if(!tracks[trackIndex].locked) c.start=math.max(0,c.start+d.delta.dx/(45*zoom)); }),child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:is?CreatorOSDesign.violet.withOpacity(.28):CreatorOSDesign.cyan.withOpacity(.12),borderRadius:10,border:Border.all(color:is?CreatorOSDesign.violet:CreatorOSDesign.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:11)),const Spacer(),CustomPaint(size:Size(width,30),painter:_WavePainter(peaks:waveforms[c.id]??const [],color:CreatorOSDesign.cyan)),Text('${_fmt(c.start)} • ${_fmt(c.duration)}',style:const TextStyle(fontSize:9,color:CreatorOSDesign.muted))]))));}
   Widget _inspector()=>Container(color:CreatorOSDesign.surface,child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('MIXER INSPECTOR',style:TextStyle(fontSize:11,fontWeight:FontWeight.w900,color:CreatorOSDesign.muted)),const SizedBox(height:14),if(track!=null)...[Text(track!.name,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Automation • Gain ${track!.volumeKeyframes.length} • Pan ${track!.panKeyframes.length}',style:const TextStyle(fontSize:11,color:CreatorOSDesign.muted)),_slider('Track Gain',track!.volume,0,2,(v)=>setState(()=>track!.volume=v)),_slider('Track Pan',track!.pan,-1,1,(v)=>setState(()=>track!.pan=v)),DropdownButtonFormField<String>(value:track!.bus,decoration:const InputDecoration(labelText:'Bus',border:OutlineInputBorder()),items:['Master','Voice','Music','SFX'].map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v){if(v!=null)setState(()=>track!.bus=v);}),_slider('Voice Ducking',track!.ducking,0,1,(v)=>setState(()=>track!.ducking=v)),Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>addTrackAutomation(pan:false),icon:const Icon(Icons.show_chart),label:Text('Gain Keyframe'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>addTrackAutomation(pan:true),icon:const Icon(Icons.swap_horiz),label:Text('Pan Keyframe')))]),SwitchListTile(contentPadding:EdgeInsets.zero,value:track!.solo,onChanged:(v)=>setState(()=>track!.solo=v),title:const Text('Solo')),SwitchListTile(contentPadding:EdgeInsets.zero,value:track!.muted,onChanged:(v)=>setState(()=>track!.muted=v),title:const Text('Mute')),const Divider(),const Text('BUS CONSOLE',style:TextStyle(fontSize:11,fontWeight:FontWeight.w900,color:CreatorOSDesign.muted)),...['Voice','Music','SFX','Master'].map((b)=>Padding(padding:const EdgeInsets.only(bottom:8),child:Card(color:CreatorOSDesign.surface2,child:Padding(padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(b,style:const TextStyle(fontWeight:FontWeight.w800)),_slider('$b Gain',busGain[b]!,0,2,(v)=>setState(()=>busGain[b]=v)),_slider('$b Pan',busPan[b]!,-1,1,(v)=>setState(()=>busPan[b]=v)),SwitchListTile(contentPadding:EdgeInsets.zero,dense:true,value:busMute[b]!,onChanged:(v)=>setState(()=>busMute[b]=v),title:const Text('Mute'))]))))),const Divider(),const Text('MASTERING & MONITORING',style:TextStyle(fontSize:11,fontWeight:FontWeight.w900,color:CreatorOSDesign.muted)),SwitchListTile(contentPadding:EdgeInsets.zero,value:masteringEnabled,onChanged:(v)=>setState(()=>masteringEnabled=v),title:const Text('Mastering Processing')), DropdownButtonFormField<String>(value:loudnessProfile,decoration:const InputDecoration(labelText:'Loudness Profile',border:OutlineInputBorder()),items:loudnessProfiles.keys.map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v){if(v!=null)applyLoudnessProfile(v);}), _slider('Target LUFS',targetLufs,-24,-8,(v)=>setState(()=>targetLufs=v)), _slider('True Peak Ceiling',targetTruePeak,-3,0,(v)=>setState(()=>targetTruePeak=v)), Row(children:[Expanded(child:OutlinedButton.icon(onPressed:runPreflight,icon:const Icon(Icons.verified_outlined),label:const Text('Preflight'))),const SizedBox(width:8),Expanded(child:Text(preflightStatus,style:const TextStyle(fontSize:11,color:CreatorOSDesign.cyan)))]), Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>setState(()=>monitorHold=!monitorHold),icon:Icon(monitorHold?Icons.play_arrow:Icons.pause),label:Text(monitorHold?'Resume Meter':'Hold Meter'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:analyzing?null:analyzeSelected,icon:const Icon(Icons.analytics_outlined),label:const Text('Analyze')))]), if(lastPeakDb!=null)Text('Peak ${lastPeakDb!.toStringAsFixed(1)} dB • RMS ${(lastRmsDb??0).toStringAsFixed(1)} dB',style:const TextStyle(color:CreatorOSDesign.muted,fontSize:11)), if(lastLufs!=null)Text('LUFS ${lastLufs!.toStringAsFixed(1)} • LRA ${(lastLra??0).toStringAsFixed(1)} LU • True Peak ${(lastTruePeak??0).toStringAsFixed(1)} dBTP',style:const TextStyle(color:CreatorOSDesign.cyan,fontSize:11,fontWeight:FontWeight.w700)),const Divider(),const Text('MASTER BUS',style:TextStyle(fontSize:11,fontWeight:FontWeight.w900,color:CreatorOSDesign.muted)),_slider('Master Gain',masterGain,0,2,(v)=>setState(()=>masterGain=v)),_slider('Master Limiter',masterLimiter,0,1,(v)=>setState(()=>masterLimiter=v)),if(lastPeakDb!=null)Text('Peak ${lastPeakDb!.toStringAsFixed(1)} dB • RMS ${lastRmsDb!.toStringAsFixed(1)} dB',style:const TextStyle(color:CreatorOSDesign.muted,fontSize:11)),const SizedBox(height:6),OutlinedButton.icon(onPressed:analyzing?null:analyzeSelected,icon:Icon(analyzing?Icons.hourglass_top:Icons.analytics_outlined),label:Text(analyzing?'Analyzing…':'Analyze Selected')),const Divider(),if(active!=null)...[Text(active!.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),_slider('Clip Volume',active!.volume,0,2,(v)=>setState(()=>active!.volume=v)),_slider('Clip Pan',active!.pan,-1,1,(v)=>setState(()=>active!.pan=v)),_slider('Speed',active!.speed,.25,4,(v)=>setState(()=>active!.speed=v)),_slider('Fade In',active!.fadeIn,0,5,(v)=>setState(()=>active!.fadeIn=v)),_slider('Fade Out',active!.fadeOut,0,5,(v)=>setState(()=>active!.fadeOut=v)),_slider('EQ',active!.eqGain,-12,12,(v)=>setState(()=>active!.eqGain=v)),_slider('Compressor',active!.compressor,0,1,(v)=>setState(()=>active!.compressor=v)),_slider('Reverb',active!.reverb,0,1,(v)=>setState(()=>active!.reverb=v)),_slider('Limiter',active!.limiter,0,1,(v)=>setState(()=>active!.limiter=v)),_slider('Noise Gate',active!.gate,0,1,(v)=>setState(()=>active!.gate=v)),const SizedBox(height:8),DropdownButtonFormField<String>(value:active!.effectPreset,decoration:const InputDecoration(labelText:'Effect Rack Preset',border:OutlineInputBorder()),items:['Custom','Clean Voice','Vocal','Podcast','Music','Master Safe'].map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v){if(v!=null)applyEffectPreset(v);}),SwitchListTile(contentPadding:EdgeInsets.zero,value:active!.effectsBypass,onChanged:(v)=>setState(()=>active!.effectsBypass=v),title:const Text('Bypass Effects')),Row(children:[Expanded(child:OutlinedButton(onPressed:()=>applyEffectPreset('Clean Voice'),child:const Text('Clean'))),const SizedBox(width:8),Expanded(child:OutlinedButton(onPressed:()=>setState((){active!.effectPreset='Custom';active!.eqGain=0;active!.compressor=0;active!.reverb=0;active!.limiter=0;active!.gate=0;}),child:const Text('Reset')))]),const SizedBox(height:8),FilledButton.icon(onPressed:addVolumeKeyframe,icon:const Icon(Icons.key),label:Text('Add Volume Keyframe (${active!.volumeKeyframes.length})')),SwitchListTile(contentPadding:EdgeInsets.zero,value:active!.muted,onChanged:(v)=>setState(()=>active!.muted=v),title:const Text('Mute Clip'))]else const Text('Select a clip to edit it.',style:TextStyle(color:CreatorOSDesign.muted))]));
   Widget _slider(String label,double value,double min,double max,ValueChanged<double> fn)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(label)),Text(value.toStringAsFixed(2),style:const TextStyle(color:CreatorOSDesign.muted))]),Slider(value:value.clamp(min,max),min:min,max:max,onChanged:fn)]);
-  Widget _bottom()=>Container(height:64,color:CreatorOSDesign.surface,child:Row(children:[const SizedBox(width:16),Icon(Icons.info_outline,size:18,color:CreatorOSDesign.muted),const SizedBox(width:8),Expanded(child:Text(status,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:CreatorOSDesign.muted))),Text(exportFormat,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(width:10),FilledButton.icon(onPressed:processing?cancel:mixdown,icon:Icon(processing?Icons.stop_circle_outlined:Icons.ios_share),label:Text(processing?'Cancel':'Mixdown')),const SizedBox(width:16)]));
+  Widget _bottom()=>Container(height:64,color:CreatorOSDesign.surface,child:Row(children:[const SizedBox(width:16),Icon(Icons.info_outline,size:18,color:CreatorOSDesign.muted),const SizedBox(width:8),Expanded(child:Text('${dirty?'● ':''}$status',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:dirty?CreatorOSDesign.cyan:CreatorOSDesign.muted,fontWeight:dirty?FontWeight.w700:FontWeight.normal))),Text(exportFormat,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(width:10),FilledButton.icon(onPressed:processing?cancel:mixdown,icon:Icon(processing?Icons.stop_circle_outlined:Icons.ios_share),label:Text(processing?'Cancel':'Mixdown')),const SizedBox(width:16)]));
 }
 class _GridPainter extends CustomPainter{ @override void paint(Canvas c,Size s){final p=Paint()..color=CreatorOSDesign.border.withOpacity(.45)..strokeWidth=1;for(double x=0;x<s.width;x+=45){c.drawLine(Offset(x,0),Offset(x,s.height),p);}}@override bool shouldRepaint(covariant _GridPainter o)=>false;}
 class _WavePainter extends CustomPainter{_WavePainter({required this.peaks,required this.color});final List<double> peaks;final Color color;@override void paint(Canvas c,Size s){final p=Paint()..strokeWidth=1.2..color=color.withOpacity(.78);if(peaks.isEmpty){c.drawLine(Offset(0,s.height/2),Offset(s.width,s.height/2),p);return;}for(int i=0;i<peaks.length;i++){final x=i*s.width/math.max(1,peaks.length-1);final a=peaks[i].clamp(0,1)*s.height*.46;c.drawLine(Offset(x,s.height/2-a),Offset(x,s.height/2+a),p);}}@override bool shouldRepaint(covariant _WavePainter o)=>o.peaks!=peaks||o.color!=color;}
