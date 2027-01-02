@@ -182,6 +182,19 @@ function projectAtempo(speed){let s=Number(speed||1),p=[];while(s>2){p.push('ate
 function projectFlat(p,kind){return (p.tracks||[]).filter(t=>t.kind===kind).flatMap(t=>(t.clips||[]).map(c=>({...c,trackKind:kind}))).filter(c=>c.sourcePath);}
 function projectLength(p){let m=1;for(const t of p.tracks||[])for(const c of t.clips||[])m=Math.max(m,projectSec(c)+projectDur(c)/Math.max(.25,Number(c.speed||1)));return m+.25;}
 
+function audioAutomationExpr(points, fallback, timeExpr='t', offset=0, timeScale=1, maxTime=Infinity) {
+  if (!Array.isArray(points) || !points.length) return String(fallback);
+  const pts=points.map(p=>({t:(Number(p?.time)-Number(offset))/Math.max(.000001,Number(timeScale)||1),v:Number(p?.value)}))
+    .filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.v)&&p.t>=0&&p.t<=maxTime)
+    .sort((a,b)=>a.t-b.t);
+  if(!pts.length)return String(fallback);
+  const q=n=>Number(n).toFixed(6);
+  if(pts.length===1)return q(pts[0].v);
+  let expr=q(pts[pts.length-1].v);
+  for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],s=(b.v-a.v)/Math.max(.000001,b.t-a.t);expr=`if(lt(${timeExpr},${q(b.t)}),${q(a.v)}+(${q(s)})*(${timeExpr}-${q(a.t)}),${expr})`;}
+  return `if(lt(${timeExpr},${q(pts[0].t)}),${q(pts[0].v)},${expr})`;
+}
+function escapeFilterExpr(expr){return String(expr).replaceAll('\\','\\\\').replaceAll(',','\\,');}
 function keyframeExpr(clip, property, fallback, startGlobal, localDuration, timeExpr='t'){
   const raw=clip?.keyframes?.[property];
   if(!raw || typeof raw!=='object') return String(fallback);
@@ -446,8 +459,23 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
             let f='['+sourceIndex+':a]atrim=start='+tin.toFixed(4)+':end='+tout.toFixed(4)+',asetpts=PTS-STARTPTS';
             if(Math.abs(speed-1)>.001)f+=','+projectAtempo(speed).join(',');
             const gain=Math.max(0,Math.min(4,Number(c.volume??1)*trackGain*busGain));
-            if(c.muted)f+=',volume=0';else if(Math.abs(gain-1)>.001)f+=',volume='+gain.toFixed(5);
-            const pan=Math.max(-1,Math.min(1,trackPan+busPan));if(Math.abs(pan)>.001)f+=',stereotools=balance_in='+pan.toFixed(4);
+            if(c.muted)f+=',volume=0';
+            else {
+              const clipAuto=Array.isArray(c.volumeKeyframes)&&c.volumeKeyframes.length
+                ? audioAutomationExpr(c.volumeKeyframes,Number(c.volume??1),'t',0,speed,Math.max(.01,(tout-tin)/speed))
+                : String(Number(c.volume??1));
+              const trackAuto=Array.isArray(t.volumeKeyframes)&&t.volumeKeyframes.length
+                ? audioAutomationExpr(t.volumeKeyframes,trackGain,'t',start,speed,Math.max(.01,(tout-tin)/speed))
+                : String(trackGain);
+              const volumeExpr='('+clipAuto+')*('+trackAuto+')*('+busGain+')';
+              if(Math.abs(gain-1)>.001||c.volumeKeyframes?.length||t.volumeKeyframes?.length)f+=`,volume='${escapeFilterExpr(volumeExpr)}':eval=frame`;
+            }
+            const pan=Math.max(-1,Math.min(1,trackPan+busPan));
+            const trackPanAuto=Array.isArray(t.panKeyframes)&&t.panKeyframes.length
+              ? audioAutomationExpr(t.panKeyframes,trackPan,'t',start,speed,Math.max(.01,(tout-tin)/speed))
+              : String(trackPan);
+            const panExpr='('+trackPanAuto+')+('+busPan+')';
+            if(Math.abs(pan)>.001||t.panKeyframes?.length)f+=`,stereotools=balance_in='${escapeFilterExpr(panExpr)}'`;
             if(!c.effectsBypass){
               const eq=Number(c.eqGain??0);if(Math.abs(eq)>.01)f+=',equalizer=f=1000:t=q:w=1:g='+Math.max(-12,Math.min(12,eq)).toFixed(3);
               const comp=Number(c.compressor??0);if(comp>.01)f+=',acompressor=threshold=-24dB:ratio='+((1+comp*7).toFixed(2))+':attack=20:release=120';
@@ -465,7 +493,12 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
         const D=Math.max(.25,...activeTracks.flatMap(t=>(Array.isArray(t.clips)?t.clips:[])).map(c=>Number(c.start||0)+Math.max(.01,(Number(c.trimOut??60)-Number(c.trimIn??0))/Math.max(.25,Number(c.speed??1)))));
         filters.push(labels.map(x=>'['+x+']').join('')+',amix=inputs='+labels.length+':duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]');
         const masterGain=Math.max(0,Math.min(2,Number(body.masterGain??1)));if(Math.abs(masterGain-1)>.001)filters.push('[aout]volume='+masterGain.toFixed(5)+'[mastergain]');else filters.push('[aout]anull[mastergain]');
-        if(body.masteringEnabled!==false)filters.push('[mastergain]loudnorm=I='+Number(body.targetLufs??-14).toFixed(2)+':TP='+Number(body.targetTruePeak??-1).toFixed(2)+':LRA=11[aoutfinal]');else filters.push('[mastergain]anull[aoutfinal]');
+        if(body.masteringEnabled!==false){
+          const limiter=Math.max(0,Math.min(1,Number(body.masterLimiter??.15)));
+          const limit=Math.max(.1,Math.min(1,1-limiter*.5));
+          filters.push('[mastergain]alimiter=limit='+limit.toFixed(3)+':level_in=1:level_out=1[masterlimited]');
+          filters.push('[masterlimited]loudnorm=I='+Number(body.targetLufs??-14).toFixed(2)+':TP='+Number(body.targetTruePeak??-1).toFixed(2)+':LRA=11[aoutfinal]');
+        }else filters.push('[mastergain]anull[aoutfinal]');
         const output=temps[0].dir+'/mixdown.'+format.toLowerCase(),args=['-y'];
         for(const [,tmp] of local)args.push('-i',tmp);
         args.push('-filter_complex',filters.join(';'),'-map','[aoutfinal]');
