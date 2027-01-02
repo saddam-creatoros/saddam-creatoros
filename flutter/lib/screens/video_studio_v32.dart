@@ -4,6 +4,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import '../services/production_api_v63.dart';
 import '../models/editor_state.dart';
 import '../services/render_api.dart';
 import '../services/project_io.dart';
@@ -159,7 +162,8 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(bytes, f.name);
       final clip=EditorClip(id:id,name:f.name,kind:TrackKind.video,sourceDuration:c.value.duration,sourcePath:remote);
       e.addClip(clip,'v1');
-      if (f.path != null) localFiles[id]=f.path!; else webFiles[id]=bytes;
+      if (f.path != null) localFiles[id]=f.path!;
+      webFiles[id]=bytes;
       await controller?.dispose();
       controller=c;
       sync?.cancel();
@@ -170,6 +174,76 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       });
       setState(()=>{status='Imported ${f.name}'; dirty=true;});
     } catch(x){ setState(()=>status='Import failed: $x'); }
+  }
+
+  Future<void> _runAiEnhancement() async {
+    final videos = e.tracks.where((t)=>t.kind==TrackKind.video).expand((t)=>t.clips).toList();
+    if(videos.isEmpty){ _snack('Import a video first'); return; }
+    final clip = e.selectedClip?.kind == TrackKind.video ? e.selectedClip! : videos.first;
+    final bytes = webFiles[clip.id];
+    if(bytes==null || bytes.isEmpty){ _snack('This video needs to be re-imported before AI enhancement.'); return; }
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('creatoros_token');
+    if(token==null || token.isEmpty){
+      if(mounted) await showDialog<void>(
+        context:context,
+        builder:(ctx)=>AlertDialog(
+          title:const Text('Sign in required'),
+          content:const Text('AI enhancement uses CreatorOS production processing and requires your signed-in account.'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))],
+        ),
+      );
+      return;
+    }
+    final production = CreatorOSProductionApiV63(token:token);
+    try{
+      setState(()=>status='Uploading video for AI enhancement…');
+      final uploaded = await production.uploadAsset(name:clip.name,mimeType:'video/mp4',bytes:Uint8List.fromList(bytes));
+      final assetId=uploaded['id']?.toString() ?? uploaded['assetId']?.toString();
+      if(assetId==null) throw Exception('Production upload did not return an asset id.');
+      final job=await production.enhanceVideo(assetId,lighting:true);
+      final jobId=job['id']?.toString();
+      if(jobId==null) throw Exception('AI enhancement job was not created.');
+      setState(()=>status='AI enhancement started • 0%');
+      Map<String,dynamic>? done;
+      for(var i=0;i<240;i++){
+        await Future<void>.delayed(const Duration(seconds:1));
+        final current=await production.job(jobId);
+        final state=current['status']?.toString()??'running';
+        final progress=(current['progress'] as num?)?.toDouble()??0;
+        if(mounted)setState(()=>status='AI enhancement • ${(progress*100).toStringAsFixed(0)}%');
+        if(state=='completed'){done=current;break;}
+        if(state=='failed' || state=='cancelled') throw Exception('AI enhancement $state.');
+      }
+      if(done==null) throw Exception('AI enhancement timed out. The job may still be visible in your processing history.');
+      final downloadUrl=done['downloadUrl']?.toString();
+      if(downloadUrl==null || downloadUrl.isEmpty) throw Exception('Enhanced output is ready but no download URL was returned.');
+      setState(()=>status='Downloading enhanced result…');
+      final response=await http.get(Uri.parse(downloadUrl));
+      if(response.statusCode<200 || response.statusCode>=300) throw Exception('Enhanced result download failed (${response.statusCode}).');
+      final enhancedBytes=response.bodyBytes;
+      setState(()=>status='Adding enhanced result to timeline…');
+      final sourcePath=await api.uploadBytes(enhancedBytes,'CreatorOS_AI_Enhanced.mp4');
+      final enhancedController=await createLocalVideoController(path:null,bytes:enhancedBytes);
+      final enhancedId=DateTime.now().microsecondsSinceEpoch.toString();
+      e.addClip(EditorClip(
+        id:enhancedId,
+        name:'AI Enhanced • ${clip.name}',
+        kind:TrackKind.video,
+        sourceDuration:enhancedController.value.duration,
+        sourcePath:sourcePath,
+      ),'v1');
+      webFiles[enhancedId]=enhancedBytes;
+      await controller?.dispose();
+      controller=enhancedController;
+      sync?.cancel();
+      sync=Timer.periodic(const Duration(milliseconds:200),(_){
+        if(!mounted || controller==null)return;
+        final p=controller!.value.position;
+        if(controller!.value.isPlaying)e.setPlayhead(p);
+      });
+      setState(()=>{dirty=true,status='AI enhancement complete • Enhanced clip added'});
+    }catch(x){ if(mounted)setState(()=>status='AI enhancement failed: $x'); }
   }
 
   Future<void> importAudio() async {
@@ -412,7 +486,8 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       _tool(Icons.audiotrack,'Audio',importAudio),
       _tool(Icons.subtitles,'Captions',_showCaptionWorkflow),
       _tool(Icons.tune,'Tools',_showToolCenter),
-      _tool(Icons.auto_fix_high,'Snap',()=>setState(()=>e.toggleSnapping())),
+      _tool(Icons.auto_fix_high,'AI Enhance',_runAiEnhancement),
+      _tool(Icons.tune,'Snap',()=>setState(()=>e.toggleSnapping())),
       _tool(Icons.swap_horiz,'Ripple',()=>setState(()=>e.toggleRipple())),
       const Spacer(),
       _tool(Icons.aspect_ratio,'Safe area',()=>setState(()=>showSafe=!showSafe)),
@@ -420,7 +495,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   );
   Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
   Widget _compactToolRail()=>Container(color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:8),child:ListView(scrollDirection:Axis.horizontal,children:[
-    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',importAudio),_compactTool(Icons.subtitles,'Captions',_showCaptionWorkflow),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
+    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',importAudio),_compactTool(Icons.subtitles,'Captions',_showCaptionWorkflow),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.auto_fix_high,'AI Enhance',_runAiEnhancement),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
   ]));
   Widget _compactTool(IconData icon,String label,VoidCallback action)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:5),child:OutlinedButton.icon(onPressed:action,icon:Icon(icon,size:17),label:Text(label)));
   Future<void> _showMobileInspector() async {
