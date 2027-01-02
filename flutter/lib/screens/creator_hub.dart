@@ -4,7 +4,6 @@ import 'design_studio.dart';
 import 'three_d_studio.dart';
 import 'video_studio_v32.dart';
 import 'audio_studio_v57.dart';
-import 'mvp_status.dart';
 
 class CreatorHub extends StatefulWidget {
   const CreatorHub({super.key});
@@ -236,14 +235,14 @@ class _CreatorHubState extends State<CreatorHub> {
         children: [
           _homeHeader(mobile),
           const SizedBox(height: 26),
-          const Text('Welcome back,',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-          const Text('Saddam 👋',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          const Text('What do you want to create today?',
-              style: TextStyle(color: CreatorOSDesign.muted, fontSize: 15)),
-          const SizedBox(height: 24),
+          _hero(mobile),
+          const SizedBox(height: 26),
+          const Text('Create something great',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          const Text('Choose a studio and start creating.',
+              style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12.5)),
+          const SizedBox(height: 12),
           _studioGrid(mobile),
           const SizedBox(height: 30),
           _recentHeader(),
@@ -258,7 +257,7 @@ class _CreatorHubState extends State<CreatorHub> {
     return Row(
       children: [
         if (mobile)
-          _brand(padding: EdgeInsets.zero)
+          _brand(compact: false)
         else
           const Spacer(),
         const Spacer(),
