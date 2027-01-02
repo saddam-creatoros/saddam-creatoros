@@ -280,6 +280,8 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
     );
 
 
+  }
+
   Widget _mobileInspector()=>Container(
     constraints:const BoxConstraints(maxHeight:280),
     decoration:BoxDecoration(color:CreatorOSDesign.surface,border:Border(top:BorderSide(color:CreatorOSDesign.border))),
