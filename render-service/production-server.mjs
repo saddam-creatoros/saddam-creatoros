@@ -478,7 +478,7 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
             const panExpr='clip(-1,1,('+trackPanAuto+')+('+busPan+'))';
             if(Math.abs(pan)>.001||t.panKeyframes?.length)f+=`,stereotools=balance_in='${escapeFilterExpr(panExpr)}'`;
             if(!c.effectsBypass){
-              const eq=Number(c.eqGain??0);if(Math.abs(eq)>.01)f+=',equalizer=f=1000:t=q:w=1:g='+Math.max(-12,Math.min(12,eq)).toFixed(3);
+              const eqLow=Number(c.eqLow??c.eqGain??0),eqMid=Number(c.eqMid??c.eqGain??0),eqHigh=Number(c.eqHigh??c.eqGain??0);if(Math.abs(eqLow)>.01)f+=',equalizer=f=120:t=q:w=1:g='+Math.max(-12,Math.min(12,eqLow)).toFixed(3);if(Math.abs(eqMid)>.01)f+=',equalizer=f=1000:t=q:w=1:g='+Math.max(-12,Math.min(12,eqMid)).toFixed(3);if(Math.abs(eqHigh)>.01)f+=',equalizer=f=8000:t=q:w=1:g='+Math.max(-12,Math.min(12,eqHigh)).toFixed(3);
               const comp=Number(c.compressor??0);if(comp>.01)f+=',acompressor=threshold=-24dB:ratio='+((1+comp*7).toFixed(2))+':attack=20:release=120';
               const gate=Number(c.gate??0);if(gate>.01)f+=',agate=threshold='+(-60+gate*35).toFixed(2)+'dB:ratio=2:attack=10:release=100';
               const lim=Number(c.limiter??0);if(lim>.01)f+=',alimiter=limit='+Math.max(.1,1-lim*.5).toFixed(3)+':level_in=1';
