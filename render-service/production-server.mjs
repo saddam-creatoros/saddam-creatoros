@@ -498,7 +498,17 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
                 f+=',agate=threshold='+Math.max(-80,Math.min(0,threshold)).toFixed(2)+'dB:range='+Math.max(0,Math.min(1,range)).toFixed(4)+':ratio='+Math.max(1,Math.min(9000,ratio)).toFixed(2)+':attack='+Math.max(.01,Math.min(9000,attack)).toFixed(2)+':release='+Math.max(.01,Math.min(9000,release)).toFixed(2)+':detection=rms:link=average';
               }
               const lim=Number(c.limiter??0);if(lim>.01)f+=',alimiter=limit='+Math.max(.1,1-lim*.5).toFixed(3)+':level_in=1';
-              const rev=Number(c.reverb??0);if(rev>.01)f+=',aecho=0.8:0.88:'+Math.round(40+rev*180)+':'+Math.min(.6,rev).toFixed(3);
+              const rev=Number(c.reverb??0);
+              if(rev>.01){
+                const preDelay=c.reverbPreDelay!=null?Number(c.reverbPreDelay):(40+rev*180);
+                const decay=c.reverbDecay!=null?Number(c.reverbDecay):(.15+rev*.55);
+                const mix=c.reverbMix!=null?Number(c.reverbMix):(.15+rev*.45);
+                const d1=Math.max(5,Math.min(90000,preDelay));
+                const d2=Math.max(10,Math.min(90000,d1*2));
+                const dec1=Math.max(.01,Math.min(1,decay));
+                const dec2=Math.max(.01,Math.min(1,decay*.5));
+                f+=',aecho=1:'+Math.max(.05,Math.min(1,mix)).toFixed(3)+':'+d1.toFixed(1)+'|'+d2.toFixed(1)+':'+dec1.toFixed(3)+'|'+dec2.toFixed(3);
+              }
             }
             if(Number(c.fadeIn??0)>.01)f+=',afade=t=in:st=0:d='+Math.min(10,clipDuration,Number(c.fadeIn)).toFixed(3);
             if(Number(c.fadeOut??0)>.01){const fadeOut=Math.min(10,clipDuration,Number(c.fadeOut));f+=',afade=t=out:st='+Math.max(0,clipDuration-fadeOut).toFixed(3)+':d='+fadeOut.toFixed(3);}
