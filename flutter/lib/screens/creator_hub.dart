@@ -268,8 +268,6 @@ class _CreatorHubState extends State<CreatorHub> {
           _creationChoices(mobile),
           const SizedBox(height: 30),
           _recentHeader(),
-          const SizedBox(height: 30),
-          _recentHeader(),
           const SizedBox(height: 10),
           ...recent.map(_recentItem),
         ],
@@ -372,7 +370,7 @@ Widget _hero(bool mobile) {
             final x = choices[i];
             return InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: () => _setNav(x.$5),
+              onTap: () => _openGuidedCreate(x.$1),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -743,40 +741,149 @@ Widget _hero(bool mobile) {
   }
 
   void _openCreate() {
+    _openGuidedCreate('Choose');
+  }
+
+  void _openGuidedCreate(String kind) {
+    final normalized = kind.toLowerCase();
+    final List<({String title, String subtitle, IconData icon, int nav})> options;
+
+    if (normalized == 'video') {
+      options = [
+        (title: 'Short / Reel / TikTok', subtitle: 'Vertical video for social media', icon: Icons.smartphone, nav: 1),
+        (title: 'YouTube video', subtitle: 'Long-form or channel content', icon: Icons.play_circle_outline, nav: 1),
+        (title: 'Ad / Promo', subtitle: 'Product, service or business promotion', icon: Icons.campaign_outlined, nav: 1),
+        (title: 'Tutorial / How-to', subtitle: 'Teach something step by step', icon: Icons.school_outlined, nav: 1),
+        (title: 'Vlog / Story', subtitle: 'Personal or documentary-style content', icon: Icons.video_camera_back_outlined, nav: 1),
+        (title: 'Music video', subtitle: 'Edit visuals around a song', icon: Icons.music_video_outlined, nav: 1),
+        (title: 'Start from scratch', subtitle: 'Open the full professional editor', icon: Icons.edit_note_outlined, nav: 1),
+      ];
+    } else if (normalized == 'audio') {
+      options = [
+        (title: 'Record voice', subtitle: 'Voice-over, narration or spoken content', icon: Icons.mic_none_outlined, nav: 2),
+        (title: 'Clean a recording', subtitle: 'Reduce noise and improve clarity', icon: Icons.graphic_eq, nav: 2),
+        (title: 'Podcast', subtitle: 'Edit spoken audio and episodes', icon: Icons.podcasts_outlined, nav: 2),
+        (title: 'Music / Mix', subtitle: 'Arrange tracks and shape the sound', icon: Icons.music_note_outlined, nav: 2),
+        (title: 'Sound effects', subtitle: 'Prepare and edit effects', icon: Icons.surround_sound_outlined, nav: 2),
+        (title: 'Start from scratch', subtitle: 'Open the full audio workspace', icon: Icons.edit_note_outlined, nav: 2),
+      ];
+    } else if (normalized == 'design') {
+      options = [
+        (title: 'YouTube thumbnail', subtitle: 'Make a strong thumbnail quickly', icon: Icons.video_library_outlined, nav: 3),
+        (title: 'Social media post', subtitle: 'Instagram, Facebook, X and more', icon: Icons.share_outlined, nav: 3),
+        (title: 'Poster / Flyer', subtitle: 'Events, announcements and promotions', icon: Icons.article_outlined, nav: 3),
+        (title: 'Logo / Brand visual', subtitle: 'Build a simple visual identity', icon: Icons.branding_watermark_outlined, nav: 3),
+        (title: 'Advertisement', subtitle: 'Create a graphic for a product or service', icon: Icons.campaign_outlined, nav: 3),
+        (title: 'Start from scratch', subtitle: 'Open the full design workspace', icon: Icons.edit_note_outlined, nav: 3),
+      ];
+    } else if (normalized == '3d') {
+      options = [
+        (title: '3D object', subtitle: 'Create or edit a single object', icon: Icons.category_outlined, nav: 4),
+        (title: '3D scene', subtitle: 'Build a complete scene', icon: Icons.landscape_outlined, nav: 4),
+        (title: 'Product visualization', subtitle: 'Present a product in 3D', icon: Icons.inventory_2_outlined, nav: 4),
+        (title: '3D animation', subtitle: 'Create motion and animated scenes', icon: Icons.animation_outlined, nav: 4),
+        (title: 'Start from scratch', subtitle: 'Open the full 3D workspace', icon: Icons.edit_note_outlined, nav: 4),
+      ];
+    } else if (normalized == 'ai') {
+      options = [
+        (title: 'Improve video quality', subtitle: 'Upscale, sharpen, stabilize and enhance', icon: Icons.high_quality_outlined, nav: 5),
+        (title: 'Clean audio', subtitle: 'Reduce noise and improve voice clarity', icon: Icons.record_voice_over_outlined, nav: 5),
+        (title: 'Remove background', subtitle: 'Separate a subject from its background', icon: Icons.person_remove_outlined, nav: 5),
+        (title: 'Generate content', subtitle: 'Create text, images or creative ideas', icon: Icons.auto_awesome_outlined, nav: 5),
+        (title: 'AI assistant', subtitle: 'Get guided help with your creative task', icon: Icons.chat_bubble_outline, nav: 5),
+      ];
+    } else {
+      options = [
+        (title: 'Video', subtitle: 'Create and edit videos', icon: Icons.movie_creation_outlined, nav: 1),
+        (title: 'Audio', subtitle: 'Create and improve audio', icon: Icons.graphic_eq, nav: 2),
+        (title: 'Design', subtitle: 'Make graphics and visuals', icon: Icons.design_services_outlined, nav: 3),
+        (title: '3D', subtitle: 'Build objects and scenes', icon: Icons.view_in_ar_outlined, nav: 4),
+        (title: 'AI', subtitle: 'Enhance and automate creative work', icon: Icons.auto_awesome_outlined, nav: 5),
+      ];
+    }
+
     showModalBottomSheet(
       context: context,
       backgroundColor: CreatorOSDesign.surface,
       showDragHandle: true,
-      builder: (_) => SafeArea(
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Create',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(Icons.video_library_outlined),
-                title: const Text('Video Project'),
-                onTap: () => _setNav(1),
-              ),
-              ListTile(
-                leading: const Icon(Icons.graphic_eq),
-                title: const Text('Audio Project'),
-                onTap: () => _setNav(2),
-              ),
-              ListTile(
-                leading: const Icon(Icons.design_services_outlined),
-                title: const Text('Design Project'),
-                onTap: () { Navigator.pop(context); _setNav(3); },
-              ),
-              ListTile(
-                leading: const Icon(Icons.view_in_ar_outlined),
-                title: const Text('3D Project'),
-                onTap: () { Navigator.pop(context); _setNav(4); },
-              ),
-            ],
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760, maxHeight: 680),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  normalized == 'choose'
+                      ? 'What do you want to create?'
+                      : 'What are you making?',
+                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Choose the goal that is closest to what you want. You can still use every advanced tool later.',
+                  style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12.5, height: 1.4),
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final option = options[i];
+                      return Material(
+                        color: CreatorOSDesign.surface2,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            _setNav(option.nav);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color: CreatorOSDesign.violet.withOpacity(.12),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: Icon(option.icon, color: CreatorOSDesign.violet),
+                                ),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(option.title,
+                                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 3),
+                                      Text(option.subtitle,
+                                          style: const TextStyle(
+                                              color: CreatorOSDesign.muted,
+                                              fontSize: 11.5,
+                                              height: 1.3)),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded, color: CreatorOSDesign.muted),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
