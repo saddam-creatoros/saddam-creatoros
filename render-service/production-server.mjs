@@ -234,12 +234,6 @@ function buildProductionProjectArgs(job, output){
     const opacityExpr=Number(c.opacity??1).toFixed(4);
     if(c.transitionIn==='fade')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
     if(c.transitionOut==='fade')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1`;
-    if(c.transitionIn==='slide')f+=`,geq=a='alpha(X,Y)*if(lt(T,.35),T/.35,1)'`;
-    if(c.transitionOut==='slide')f+=`,geq=a='alpha(X,Y)*if(gt(T,${Math.max(0,clipDur-.35).toFixed(3)}),(${clipDur.toFixed(3)}-T)/.35,1)'`;
-    if(c.transitionIn==='zoom')f+=`,scale=iw*(if(lt(t,.35),.9+.1*t/.35,1)):ih*(if(lt(t,.35),.9+.1*t/.35,1)):force_original_aspect_ratio=decrease`;
-    if(c.transitionOut==='zoom')f+=`,scale=iw*(if(gt(t,${Math.max(0,clipDur-.35).toFixed(3)}),.9+.1*(${clipDur.toFixed(3)}-t)/.35,1)):ih*(if(gt(t,${Math.max(0,clipDur-.35).toFixed(3)}),.9+.1*(${clipDur.toFixed(3)}-t)/.35,1)):force_original_aspect_ratio=decrease`;
-    if(c.transitionIn==='wipe')f+=`,crop=w='iw*min(1\,t/.35)':h=ih:x=0:y=0`;
-    if(c.transitionOut==='wipe')f+=`,crop=w='iw*if(gt(t,${Math.max(0,clipDur-.35).toFixed(3)})\,max(.01\,(${clipDur.toFixed(3)}-t)/.35)\,1)':h=ih:x=0:y=0`;
     if(c.transitionIn==='dip_to_black')f+=`,fade=t=in:st=0:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}`;
     if(c.transitionOut==='dip_to_black')f+=`,fade=t=out:st=${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}`;
     if(c.keyframes?.opacity||Math.abs(Number(c.opacity??1)-1)>.001)f+=`,geq=a='alpha(X,Y)*(${ko})'`;
@@ -293,7 +287,7 @@ function buildProductionProjectArgs(job, output){
     if(delay)f+=`,adelay=${delay}|${delay}`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=`,volume=${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}`;f+=`[${label}]`;af.push(f);audioLabels.push(label);
   }
   for(const c of videos){
-    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=`va${idx`;
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=`va${idx}`;
     let f=`[${idx}:a]atrim=start=${st}:duration=${du},asetpts=PTS-STARTPTS`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
     if(delay)f+=`,adelay=${delay}|${delay}`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=`,volume=${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}`;f+=`[${label}]`;af.push(f);audioLabels.push(label);
   }
