@@ -39,13 +39,16 @@ Offset project3D(Offset p,double z,{double perspective=700,Offset camera=Offset.
 class ThreeDPreviewPainter extends CustomPainter {
   final ThreeDScene scene;
   final String? selectedId;
-  ThreeDPreviewPainter(this.scene,{this.selectedId});
+  final bool showGrid;
+  ThreeDPreviewPainter(this.scene,{this.selectedId,this.showGrid=true});
   @override void paint(Canvas canvas,Size size){
     final bg=Paint()..color=const Color(0xff0b0d12); canvas.drawRect(Offset.zero&size,bg);
     final center=Offset(size.width/2,size.height/2);
     final grid=Paint()..color=const Color(0xff202530)..strokeWidth=1;
-    for(double x=center.dx%32;x<size.width;x+=32) canvas.drawLine(Offset(x,0),Offset(x,size.height),grid);
-    for(double y=center.dy%32;y<size.height;y+=32) canvas.drawLine(Offset(0,y),Offset(size.width,y),grid);
+    if(showGrid){
+      for(double x=center.dx%32;x<size.width;x+=32) canvas.drawLine(Offset(x,0),Offset(x,size.height),grid);
+      for(double y=center.dy%32;y<size.height;y+=32) canvas.drawLine(Offset(0,y),Offset(size.width,y),grid);
+    }
     for(final o in scene.objects){
       final p=project3D(o.transform.position,perspective:scene.perspective,camera:scene.camera);
       final screen=center+p;
