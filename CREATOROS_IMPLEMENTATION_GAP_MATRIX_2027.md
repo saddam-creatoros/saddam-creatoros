@@ -46,7 +46,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Project CRUD | IMPLEMENTED | Production API has owner-scoped project CRUD and optimistic version check. |
 | Private asset storage | IMPLEMENTED | Presign, completion verification and signed download routes exist. |
 | Billing foundation | IMPLEMENTED | Stripe checkout + webhook handling exists. |
-| Video timeline model | PARTIAL | EditorState has tracks, clips, trim, split, speed, volume, transitions, transforms, keyframes, snapping and ripple. |
+| Video timeline model | PARTIAL | EditorState has tracks, clips, trim, split, speed, volume, transitions, transforms, keyframes, snapping and ripple; production compositor now preserves position/scale/rotation motion keyframes, while blend-mode parity and full feature verification remain. |
 | Video Undo/Redo | PARTIAL | Video EditorState has local 100-step snapshot history, but this is not yet global across all studios/project settings. |
 | Design Undo/Redo | PARTIAL | Design studio has local history, but not a shared cross-studio command/history system. |
 | Global transactional Undo/Redo | MISSING | No unified command bus/history service covering Video + Audio + Design + 3D + settings. |
@@ -111,7 +111,7 @@ P0-A: Production processing unification
 
 > Current progress: video AI enhancement, production audio cleaning, and authenticated project rendering are connected; full audio mixdown/mastering and broader project persistence remain migration work.
 P0-B: Global Undo/Redo + command system
-P0-C: Video render/compositor integration — production project route is now connected; remaining work is full feature parity verification and fallback retirement.
+P0-C: Video render/compositor integration — production project route is now connected; motion keyframes are now preserved; remaining work is full feature parity verification (including blend modes) and fallback retirement.
 P0-D: Audio engine integration
 P0-E: AI job framework and first real enhancement tools
 P0-F: Capture + transcription
