@@ -538,7 +538,7 @@ Widget _hero(bool mobile) {
     }
     if (action == 'download') { final path = await DeviceFileService.saveBytes(bytes: file.bytes, fileName: file.name); if (mounted) _snack(path == null ? 'Save cancelled.' : 'Saved to device.'); return; }
     if (action == 'share') { await DeviceFileService.shareFile(file, title: 'Share \${file.name}'); return; }
-    if (action == 'link') { if (mounted) await showDialog(context: context, builder: (_) => const AlertDialog(title: Text('Share link'), content: Text('A shareable web link is created when this project/output is published through CreatorOS. Local device files stay private until published.'))); return; }
+    if (action == 'link') { try { if (mounted) _snack('Publishing ${file.name}…'); final result = await DeviceFileService.publishAndCreateShareLink(file); final link = result['shareUrl']?.toString(); if (link != null && link.isNotEmpty && mounted) { await showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('Share link ready'), content: SelectableText(link), actions: [TextButton(onPressed: () async { await DeviceFileService.copyShareLink(link); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('Copy link')), FilledButton(onPressed: () { Navigator.pop(ctx); DeviceFileService.shareLink(link, title: 'Share ${file.name}'); }, child: const Text('Share'))])); } } catch (e) { if (mounted) _snack('Share link failed: $e'); } return; }
     if (action == 'edit') {
       switch (file.type) {
         case CreatorOSFileType.video: if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoStudioV32())); break;
