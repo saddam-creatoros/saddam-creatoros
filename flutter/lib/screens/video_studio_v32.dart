@@ -258,6 +258,92 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   void seekFrame(int direction){final c=controller;if(c==null)return;final frame=Duration(microseconds:(1000000/int.parse(fps)).round());final p=c.value.position+Duration(microseconds:frame.inMicroseconds*direction);final d=c.value.duration;final cl=p<Duration.zero?Duration.zero:(p>d?d:p);c.pause();c.seekTo(cl);e.setPlayhead(cl);setState((){});}
   void addCaption(){final id=DateTime.now().microsecondsSinceEpoch.toString();e.addClip(EditorClip(id:id,name:'Caption',kind:TrackKind.text,sourceDuration:const Duration(seconds:5),start:e.playhead,text:'Your caption',fontSize:52),'t1'); setState(()=>dirty=true);}
 
+  Future<void> _showCaptionWorkflow() async {
+    final text = TextEditingController(text: 'Your caption');
+    final seconds = TextEditingController(text: '5');
+    var style = 'Clean';
+    final result = await showModalBottomSheet<({String text, double seconds, String style})>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xff111114),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) {
+        final bottom = MediaQuery.of(ctx).viewInsets.bottom;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 24 + bottom),
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  Row(children:[
+                    const Expanded(child:Text('Text & Captions',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900))),
+                    IconButton(tooltip:'Close',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close)),
+                  ]),
+                  const SizedBox(height:6),
+                  const Text('Add readable text without learning editing terminology. Automatic speech transcription is not connected in V66, so CreatorOS will not pretend to generate it.',style:TextStyle(color:Colors.white54)),
+                  const SizedBox(height:16),
+                  TextField(controller:text,maxLines:3,autofocus:true,decoration:const InputDecoration(labelText:'What should appear on screen?',hintText:'Type your caption…')),
+                  const SizedBox(height:10),
+                  TextField(controller:seconds,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'How long should it stay visible?',suffixText:'seconds')),
+                  const SizedBox(height:10),
+                  DropdownButtonFormField<String>(
+                    value:style,
+                    decoration:const InputDecoration(labelText:'Style'),
+                    items:const [
+                      DropdownMenuItem(value:'Clean',child:Text('Clean')),
+                      DropdownMenuItem(value:'Bold',child:Text('Bold')),
+                      DropdownMenuItem(value:'Large',child:Text('Large')),
+                    ],
+                    onChanged:(v)=>setSheetState(()=>style=v??'Clean'),
+                  ),
+                  const SizedBox(height:16),
+                  Row(children:[
+                    Expanded(child:OutlinedButton.icon(onPressed:()=>_showUnavailableCaptionAI(ctx),icon:const Icon(Icons.auto_awesome),label:const Text('Auto captions'))),
+                    const SizedBox(width:10),
+                    Expanded(child:FilledButton.icon(
+                      onPressed:(){
+                        final value=text.text.trim();
+                        final duration=double.tryParse(seconds.text.trim()) ?? 5;
+                        if(value.isEmpty || duration <= 0) return;
+                        Navigator.pop(ctx,(text:value,seconds:duration.clamp(.5,60),style:style));
+                      },
+                      icon:const Icon(Icons.add),label:const Text('Add caption'),
+                    )),
+                  ]),
+                  const SizedBox(height:12),
+                  const Text('Tip: add captions after your spoken edit is stable. If you later cut or reorder the video, review caption timing again.',style:TextStyle(color:Colors.white38,fontSize:11)),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+    text.dispose();
+    seconds.dispose();
+    if(result==null || !mounted) return;
+    final size = switch(result.style) {
+      'Bold' => 64.0,
+      'Large' => 76.0,
+      _ => 52.0,
+    };
+    final id=DateTime.now().microsecondsSinceEpoch.toString();
+    e.addClip(EditorClip(id:id,name:result.style == 'Clean' ? 'Caption' : result.style + ' Caption',kind:TrackKind.text,sourceDuration:Duration(milliseconds:(result.seconds*1000).round()),start:e.playhead,text:result.text,fontSize:size),'t1');
+    setState((){dirty=true;status='Caption added';});
+  }
+
+  Future<void> _showUnavailableCaptionAI(BuildContext parent) async {
+    await showDialog<void>(
+      context: parent,
+      builder:(ctx)=>AlertDialog(
+        title:const Text('Auto captions'),
+        content:const Text('Automatic speech-to-text captions are not connected to the CreatorOS V66 backend yet. Manual captions are ready now; automatic generation will be enabled only after the transcription service is actually connected and verified.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Got it'))],
+      ),
+    );
+  }
+
   void _command(String key){
     switch(key){
       case 'play': togglePlay(); break;
@@ -324,7 +410,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       _tool(Icons.video_file,'Import',importVideo),
       _tool(Icons.lightbulb_outline,'Guide',_showBeginnerGuide),
       _tool(Icons.audiotrack,'Audio',importAudio),
-      _tool(Icons.subtitles,'Caption',addCaption),
+      _tool(Icons.subtitles,'Captions',_showCaptionWorkflow),
       _tool(Icons.tune,'Tools',_showToolCenter),
       _tool(Icons.auto_fix_high,'Snap',()=>setState(()=>e.toggleSnapping())),
       _tool(Icons.swap_horiz,'Ripple',()=>setState(()=>e.toggleRipple())),
@@ -334,7 +420,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   );
   Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
   Widget _compactToolRail()=>Container(color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:8),child:ListView(scrollDirection:Axis.horizontal,children:[
-    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',importAudio),_compactTool(Icons.subtitles,'Caption',addCaption),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
+    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',importAudio),_compactTool(Icons.subtitles,'Captions',_showCaptionWorkflow),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
   ]));
   Widget _compactTool(IconData icon,String label,VoidCallback action)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:5),child:OutlinedButton.icon(onPressed:action,icon:Icon(icon,size:17),label:Text(label)));
   Future<void> _showMobileInspector() async {
@@ -364,7 +450,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
               const SizedBox(height:18),
               _guideStep(ctx,'1','Bring in your footage','Start with a video from your device.',Icons.video_file_outlined,importVideo),
               _guideStep(ctx,'2','Clean up the story','Select a clip, move the playhead, then split, trim or delete what you do not need.',Icons.content_cut,()=>_showToolCenter()),
-              _guideStep(ctx,'3','Make it understandable','Add captions or audio. CreatorOS keeps these actions visible without requiring editing terminology.',Icons.subtitles,addCaption),
+              _guideStep(ctx,'3','Make it understandable','Add captions or audio. Use Text & Captions to choose the words, duration and a simple style.',Icons.subtitles,_showCaptionWorkflow),
               _guideStep(ctx,'4','Finish & export','Choose resolution and quality, then export when the preview looks right.',Icons.ios_share,render),
               const SizedBox(height:10),
               const Text('Professional controls remain available in Inspector, Tool Center and keyboard shortcuts.',style:TextStyle(color:Colors.white38,fontSize:11)),
@@ -412,7 +498,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     final actions = <({String name, String group, String description, IconData icon, VoidCallback run})>[
       (name:'Import video',group:'Media',description:'Add a video clip to the timeline',icon:Icons.video_file,run:importVideo),
       (name:'Import audio',group:'Media',description:'Add an audio clip to the timeline',icon:Icons.audiotrack,run:importAudio),
-      (name:'Add caption',group:'Text',description:'Add a caption at the current playhead',icon:Icons.subtitles,run:addCaption),
+      (name:'Text & Captions',group:'Text',description:'Add readable text with a duration and style',icon:Icons.subtitles,run:_showCaptionWorkflow),
       (name:'Split at playhead',group:'Edit',description:'Cut the selected clip at the playhead',icon:Icons.content_cut,run:()=>e.splitSelected()),
       (name:'Duplicate selected',group:'Edit',description:'Duplicate the selected timeline clip',icon:Icons.copy_outlined,run:()=>e.duplicateSelected()),
       (name:'Delete selected',group:'Edit',description:'Remove the selected timeline clip',icon:Icons.delete_outline,run:()=>e.deleteSelected()),
@@ -456,7 +542,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
           _toolGroup('EDIT',Icons.content_cut,[_sheetAction(ctx,'Split at playhead',Icons.content_cut,()=>e.splitSelected()),_sheetAction(ctx,'Duplicate selected',Icons.copy_outlined,()=>e.duplicateSelected()),_sheetAction(ctx,'Delete selected',Icons.delete_outline,()=>e.deleteSelected()),_sheetAction(ctx,'Undo',Icons.undo,()=>e.undo()),_sheetAction(ctx,'Redo',Icons.redo,()=>e.redo())]),
           _toolGroup('TRIM & MOVE',Icons.open_with,[_sheetAction(ctx,'Trim 0.1s from left',Icons.first_page,()=>e.trimSelectedLeft(const Duration(milliseconds:100))),_sheetAction(ctx,'Trim 0.1s from right',Icons.last_page,()=>e.trimSelectedRight(const Duration(milliseconds:100))),_sheetAction(ctx,'Move left 0.1s',Icons.keyboard_arrow_left,()=>e.nudgeSelected(const Duration(milliseconds:-100))),_sheetAction(ctx,'Move right 0.1s',Icons.keyboard_arrow_right,()=>e.nudgeSelected(const Duration(milliseconds:100)))]),
           _toolGroup('MOTION & LOOK',Icons.auto_awesome_motion,[_sheetAction(ctx,'Keyframe position',Icons.my_location,()=>e.toggleKeyframe('x')),_sheetAction(ctx,'Keyframe scale',Icons.zoom_in,()=>e.toggleKeyframe('scale')),_sheetAction(ctx,'Keyframe opacity',Icons.opacity,()=>e.toggleKeyframe('opacity')),_sheetAction(ctx,'Keyframe rotation',Icons.rotate_right,()=>e.toggleKeyframe('rotation')),_sheetAction(ctx,'Mute / unmute',Icons.volume_off,()=>e.toggleMute())]),
-          _toolGroup('WORKFLOW',Icons.tune,[_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,()=>e.toggleRipple()),_sheetAction(ctx,'Add caption',Icons.subtitles,addCaption)]),
+          _toolGroup('WORKFLOW',Icons.tune,[_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,()=>e.toggleRipple()),_sheetAction(ctx,'Text & Captions',Icons.subtitles,_showCaptionWorkflow)]),
           _toolGroup('DELIVERY',Icons.ios_share,[_sheetAction(ctx,'Export / render',Icons.file_upload_outlined,render),_sheetAction(ctx,'Recover autosave',Icons.restore,restoreAutosave),_sheetAction(ctx,'Save project',Icons.save_outlined,saveProject)]),
           const SizedBox(height:8),
           const Text('AI masking, tracking, multicam, transcription, proxy generation and production enhancement remain backend-engine requirements and are not presented as fake completed tools.',style:TextStyle(color:Colors.white38,fontSize:11)),
