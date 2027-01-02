@@ -290,9 +290,9 @@ class _CreatorHubState extends State<CreatorHub> {
           const Spacer(),
         const Spacer(),
         IconButton(
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notifications are not available yet.'))),
-          tooltip: 'Notifications',
-          icon: const Icon(Icons.notifications_none_rounded),
+          onPressed: _showToolSearch,
+          tooltip: 'Search CreatorOS',
+          icon: const Icon(Icons.search_rounded),
         ),
         const SizedBox(width: 4),
         const CircleAvatar(
