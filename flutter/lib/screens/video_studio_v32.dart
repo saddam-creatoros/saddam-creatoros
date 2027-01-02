@@ -366,7 +366,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     try{
       setState(()=>status='Adding replacement audio…');
       final remote=f.path!=null?await api.upload(f.path!):await api.uploadBytes(bytes,f.name);
-      final duration=await _resolveAudioDuration(remote);
+      final duration=await _resolveAudioDuration(remote,localPath:f.path);
       e.select(video.id,'v1');
       e.setVolume(0);
       final audioId=DateTime.now().microsecondsSinceEpoch.toString();
