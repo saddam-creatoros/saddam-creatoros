@@ -8,7 +8,7 @@ class CreatorOSDesign {
   static const cyan = Color(0xFF22D3EE);
   static const text = Color(0xFFF7F7FA);
   static const muted = Color(0xFF9AA3B2);
-  static const border = Color(0xFF262B36);\n  static const violetBright = Color(0xFFA78BFA);
+  static const border = Color(0xFF262B36);\n  static const violetBright = Color(0xFFA78BFA);\n  static const success = Color(0xFF34D399);\n  static const warning = Color(0xFFFBBF24);
 
   static ThemeData dark() => ThemeData(
     brightness: Brightness.dark,
