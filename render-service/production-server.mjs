@@ -529,12 +529,20 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
         }
         const D=Math.max(.25,...activeTracks.flatMap(t=>(Array.isArray(t.clips)?t.clips:[])).map(c=>Number(c.start||0)+Math.max(.01,(Number(c.trimOut??60)-Number(c.trimIn??0))/Math.max(.25,Number(c.speed??1)))));
         filters.push(mixLabels.map(x=>'['+x+']').join('')+',amix=inputs='+mixLabels.length+':duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]');
-        const masterGain=Math.max(0,Math.min(2,Number(body.masterGain??1)));if(Math.abs(masterGain-1)>.001)filters.push('[aout]volume='+masterGain.toFixed(5)+'[mastergain]');else filters.push('[aout]anull[mastergain]');
+        const masterGain=Math.max(0,Math.min(2,Number(body.masterGain??1)));
+        if(Math.abs(masterGain-1)>.001)filters.push('[aout]volume='+masterGain.toFixed(5)+'[mastergain]');else filters.push('[aout]anull[mastergain]');
         if(body.masteringEnabled!==false){
-          const limiter=Math.max(0,Math.min(1,Number(body.masterLimiter??.15)));
-          const limit=Math.max(.1,Math.min(1,1-limiter*.5));
-          filters.push('[mastergain]alimiter=limit='+limit.toFixed(3)+':level_in=1:level_out=1[masterlimited]');
-          filters.push('[masterlimited]loudnorm=I='+Number(body.targetLufs??-14).toFixed(2)+':TP='+Number(body.targetTruePeak??-1).toFixed(2)+':LRA=11[aoutfinal]');
+          // Intentional order: gain -> loudness target -> final true-peak safety limiter -> fixed stereo 48 kHz.
+          // loudnorm targets integrated LUFS and maximum true peak; alimiter is the deterministic final safety stage.
+          const targetLufs=Math.max(-24,Math.min(-8,Number(body.targetLufs??-14)));
+          const targetTruePeak=Math.max(-3,Math.min(0,Number(body.targetTruePeak??-1)));
+          const limiterResponse=Math.max(0,Math.min(1,Number(body.masterLimiter??.15)));
+          const attack=(10-(limiterResponse*5)).toFixed(2);
+          const release=(80-(limiterResponse*30)).toFixed(2);
+          const peakLimit=Math.pow(10,targetTruePeak/20);
+          filters.push('[mastergain]loudnorm=I='+targetLufs.toFixed(2)+':TP='+targetTruePeak.toFixed(2)+':LRA=11[aoutnorm]');
+          filters.push('[aoutnorm]alimiter=limit='+peakLimit.toFixed(6)+':level_in=1:level_out=1:attack='+attack+':release='+release+':level=disabled:latency=1[aoutlimited]');
+          filters.push('[aoutlimited]anull[aoutfinal]');
         }else filters.push('[mastergain]anull[aoutfinal]');
         filters.push('[aoutfinal]aformat=sample_rates=48000:channel_layouts=stereo[aoutready]');
         const output=temps[0].dir+'/mixdown.'+format.toLowerCase(),args=['-y'];
