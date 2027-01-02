@@ -40,6 +40,7 @@ class CreatorOSProductionApiV63 {
 
   Future<Map<String,dynamic>> _get(String p) async {final r=await http.get(Uri.parse('$baseUrl$p'),headers:_headers);return _decode(r);}
   Future<Map<String,dynamic>> _post(String p,Map<String,dynamic> body) async {final r=await http.post(Uri.parse('$baseUrl$p'),headers:_headers,body:jsonEncode(body));return _decode(r);}
+  Future<void> _delete(String p) async { final r=await http.delete(Uri.parse('$baseUrl$p'),headers:_headers); if(r.statusCode<200||r.statusCode>=300) _decode(r); }
   Future<Map<String,dynamic>> _put(String p,Map<String,dynamic> body,int? version) async {final h={..._headers,if(version!=null)'If-Match':'$version'};final r=await http.put(Uri.parse('$baseUrl$p'),headers:h,body:jsonEncode(body));return _decode(r);}
   Map<String,dynamic> _decode(http.Response r){final data=jsonDecode(r.body.isEmpty?'{}':r.body) as Map<String,dynamic>;if(r.statusCode<200||r.statusCode>=300)throw Exception(data['error']??'Request failed (${r.statusCode})');return data;}
 }
