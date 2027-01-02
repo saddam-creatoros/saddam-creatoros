@@ -257,20 +257,52 @@ class EditorState extends ChangeNotifier {
     }
     selectedClipId=right.id;notifyListeners();
   }
-  void deleteSelected(){
-    final id=selectedClipId;if(id==null)return;final f=_findWithTrack(id);if(f==null||f.$1.locked)return;
-    final linked=_linkedClip(f.$2);final lf=linked==null?null:_findWithTrack(linked.id);
-    if(lf!=null&&lf.$1.locked)return;
-    checkpoint();
-    final start=f.$2.start,len=f.$2.timelineDuration;
-    f.$1.clips.remove(f.$2);
-    if(lf!=null){
-      final linkedStart=linked!.start,linkedLen=linked.timelineDuration;
-      lf.$1.clips.remove(linked);
-      if(rippleMode){for(final c in lf.$1.clips){if(c.start>=linkedStart)c.start-=linkedLen;}}
+  void _rippleShiftAfter(Duration cutEnd,Duration amount,{Set<String> excludedIds=const {}}){
+    if(amount<=Duration.zero)return;
+    for(final t in tracks){
+      if(t.locked)continue;
+      for(final c in t.clips){
+        if(excludedIds.contains(c.id))continue;
+        if(c.start>=cutEnd){
+          c.start-=amount;
+          if(c.start<Duration.zero)c.start=Duration.zero;
+        }
+      }
+      _resolve(t,'');
     }
-    if(rippleMode){for(final c in f.$1.clips){if(c.start>=start)c.start-=len;}}
-    selectedClipId=null;notifyListeners();
+  }
+
+  void deleteSelected(){
+    final id=selectedClipId;if(id==null)return;
+    final f=_findWithTrack(id);if(f==null||f.$1.locked)return;
+    final selected=f.$2;
+    final linked=_linkedClip(selected);
+    final lf=linked==null?null:_findWithTrack(linked.id);
+    if(lf!=null&&lf.$1.locked)return;
+
+    checkpoint();
+    final cutStart=selected.start;
+    final cutDuration=selected.timelineDuration;
+    final cutEnd=cutStart+cutDuration;
+
+    f.$1.clips.remove(selected);
+    if(linked!=null&&lf!=null){
+      lf.$1.clips.remove(linked);
+      linked.linkedClipId=null;
+    }
+    selected.linkedClipId=null;
+
+    if(rippleMode){
+      // Ripple is a timeline operation, not a single-track operation:
+      // remove the selected interval and close the same gap on every
+      // unlocked track. This keeps independent music/SFX/text/overlay
+      // content aligned with the edited story.
+      _rippleShiftAfter(cutEnd,cutDuration);
+    }
+
+    selectedClipId=null;
+    selectedTrackId=null;
+    notifyListeners();
   }
   void setSpeed(double v){
     final c=selectedClip;if(c==null)return;final next=v.clamp(.25,4);
