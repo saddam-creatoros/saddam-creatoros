@@ -139,10 +139,20 @@ async function downloadAssetToTemp(asset) {
   return {dir, input};
 }
 
-function runFfmpeg(args, jobId) {
+function runFfmpeg(args, jobId, durationSeconds=0) {
   return new Promise((resolve, reject) => {
-    const p = spawn('ffmpeg', ['-y', ...args], {stdio:['ignore','pipe','pipe']});
-    let stderr='';
+    const p = spawn('ffmpeg', ['-y','-progress','pipe:1','-nostats',...args], {stdio:['ignore','pipe','pipe']});
+    let stderr='', lastProgress=0;
+    p.stdout.on('data', d => {
+      const lines=d.toString().split(/\\r?\\n/);
+      for(const line of lines){
+        if(!line.startsWith('out_time_ms=')) continue;
+        const ms=Number(line.slice(12)); if(!Number.isFinite(ms)||!durationSeconds) continue;
+        const ratio=Math.max(0,Math.min(1,ms/1000000/durationSeconds));
+        const progress=Math.round(10+ratio*80);
+        if(progress!==lastProgress){lastProgress=progress;pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[progress,jobId]).catch(()=>{});}
+      }
+    });
     p.stderr.on('data', d => { stderr += d.toString().slice(-8000); });
     p.on('error', reject);
     p.on('close', code => code === 0 ? resolve() : reject(new Error('FFMPEG_FAILED:'+stderr.slice(-1800))));
@@ -254,9 +264,11 @@ app.post('/jobs/video/render-project',auth,requireDb,requireStorage,async(req,re
         dir=await fs.mkdtemp('/tmp/creatoros-project-');
         const byId=new Map(rows.map(a=>[String(a.id),a]));
         const sourceByClip=new Map();
+        const downloadedDirs=[];
         for(const m of mappings){
           const asset=byId.get(String(m.assetId));if(!asset)throw new Error('PROJECT_ASSET_NOT_READY');
           const downloaded=await downloadAssetToTemp(asset);
+          downloadedDirs.push(downloaded.dir);
           sourceByClip.set(String(m.clipId),downloaded.input);
         }
         const normalized=JSON.parse(JSON.stringify(project));
@@ -269,7 +281,7 @@ app.post('/jobs/video/render-project',auth,requireDb,requireStorage,async(req,re
         await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:await fs.readFile(output),ContentType:'video/mp4'}));
         await finishJob(job.id,'completed',100,{key,mimeType:'video/mp4',name:'CreatorOS-Project-'+job.id+'.mp4'});
       }catch(e){console.error('project render job',job.id,e);await finishJob(job.id,'failed',0,{error:e.message});}
-      finally{if(dir)await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});}
+      finally{if(dir)await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});for(const d of (downloadedDirs||[]))await fs.rm(d,{recursive:true,force:true}).catch(()=>{});}
     })();
   }catch(e){console.error('project render submit',e);res.status(500).json({error:'PROJECT_RENDER_JOB_FAILED'});}
 });
@@ -297,7 +309,7 @@ app.post('/jobs/video/render',auth,requireDb,requireStorage,async(req,res)=>{
         if(filters.length) args.push('-vf',filters.join(','));
         args.push('-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k',output);
         await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[20,job.id]);
-        await runFfmpeg(args,job.id);
+        await runFfmpeg(args,job.id,projectLength(normalized));
         const key='users/'+req.user.sub+'/outputs/'+job.id+'/output.mp4';
         const body=await fs.readFile(output);
         await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:body,ContentType:'video/mp4'}));
