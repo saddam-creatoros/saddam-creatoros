@@ -24,7 +24,8 @@ class _CreatorHubState extends State<CreatorHub> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final mobile = c.maxWidth < 760;\n        final compactDesktop = c.maxWidth < 1120;
+        final mobile = c.maxWidth < 760;
+        final compactDesktop = c.maxWidth < 1120;
         return Scaffold(
           backgroundColor: CreatorOSDesign.bg,
           body: SafeArea(
@@ -120,7 +121,7 @@ class _CreatorHubState extends State<CreatorHub> {
 
   Widget _desktopSidebar({required bool compact}) {
     return Container(
-      width: 248,
+      width: compact ? 76 : 248,
       color: CreatorOSDesign.surface,
       child: Column(
         children: [
@@ -315,14 +316,10 @@ Widget _hero(bool mobile) {
 
   Widget _studioGrid(bool mobile) {
     final cards = [
-      ('Video Studio', 'Edit, enhance, add effects\nand more', Icons.movie_creation_outlined,
-          [Color(0xff6d20ff), Color(0xff3c0d72)], 1),
-      ('Audio Studio', 'Record, clean, enhance\nand mix audio', Icons.graphic_eq,
-          [Color(0xff00bfe9), Color(0xff123e70)], 2),
-      ('Design Studio', 'Create graphics, thumbnails,\nposters and more', Icons.image_outlined,
-          [Color(0xffff7043), Color(0xff7c16df)], 3),
-      ('AI Tools', 'Powered by AI to enhance\nyour content', Icons.auto_awesome,
-          [Color(0xff00aeea), Color(0xff6418d9)], 5),
+      ('Video Studio', 'Edit, enhance, add effects\nand more', Icons.movie_creation_outlined, 1),
+      ('Audio Studio', 'Record, clean, enhance\nand mix audio', Icons.graphic_eq, 2),
+      ('Design Studio', 'Create graphics, thumbnails,\nposters and more', Icons.image_outlined, 3),
+      ('AI Tools', 'Powered by AI to enhance\nyour content', Icons.auto_awesome, 5),
     ];
 
     return GridView.count(
@@ -337,7 +334,7 @@ Widget _hero(bool mobile) {
   }
 
   Widget _studioCard(
-      (String, String, IconData, List<Color>, int) x, bool mobile) {
+      (String, String, IconData, int) x, bool mobile) {
     return InkWell(
       borderRadius: BorderRadius.circular(24),
       onTap: () => _setNav(x.$5),
