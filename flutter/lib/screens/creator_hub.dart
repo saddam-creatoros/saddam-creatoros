@@ -536,7 +536,7 @@ Widget _hero(bool mobile) {
       if (confirm == true && mounted) { setState(() => deviceFiles.removeWhere((f) => f.id == file.id)); _snack('Removed from CreatorOS.'); }
       return;
     }
-    if (action == 'download') { final path = await DeviceFileService.saveBytes(bytes: file.bytes, fileName: file.name); if (mounted) _snack(path == null ? 'Save cancelled.' : 'Saved to device.'); return; }
+    if (action == 'download') { final path = await DeviceFileService.saveDeviceFile(file); if (mounted) _snack(path == null ? 'Save cancelled.' : 'Saved to device.'); return; }
     if (action == 'share') { await DeviceFileService.shareFile(file, title: 'Share \${file.name}'); return; }
     if (action == 'link') { try { if (mounted) _snack('Publishing ${file.name}…'); final result = await DeviceFileService.publishAndCreateShareLink(file); final link = result['shareUrl']?.toString(); if (link != null && link.isNotEmpty && mounted) { await showDialog(context: context, builder: (ctx) => AlertDialog(title: const Text('Share link ready'), content: SelectableText(link), actions: [TextButton(onPressed: () async { await DeviceFileService.copyShareLink(link); if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('Copy link')), FilledButton(onPressed: () { Navigator.pop(ctx); DeviceFileService.shareLink(link, title: 'Share ${file.name}'); }, child: const Text('Share'))])); } } catch (e) { if (mounted) _snack('Share link failed: $e'); } return; }
     if (action == 'edit') {
