@@ -52,7 +52,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Global transactional Undo/Redo | MISSING | No unified command bus/history service covering Video + Audio + Design + 3D + settings. |
 | Redo contract | PARTIAL | Local editor redo exists; global transaction contract is not implemented. |
 | Audio studio | PARTIAL | Advanced data model/UI exists, including buses, effects, automation and monitoring fields. |
-| Audio production engine | CONNECTED / PARTIAL | Audio Studio now has a production `/jobs/audio/clean` path with authenticated asset upload, FFmpeg denoise/filter/loudness processing, job polling and cleaned-clip reinsertion. Full production mixdown/mastering still uses the existing AudioApiV52 path and needs unification. |
+| Audio production engine | CONNECTED / PARTIAL | Production `/jobs/audio/clean` and authenticated `/jobs/audio/mixdown` are connected. Mixdown now preserves clip/track gain automation and track pan automation in the FFmpeg filtergraph, applies bus gain/pan/mute, clip effects, and a distinct master limiter before loudness normalization. Advanced ducking and effect-parameter parity remain partial, so the legacy AudioApiV52 path remains a controlled fallback when production prerequisites are unavailable. |
 | Video render engine | CONNECTED / PARTIAL | 8096 now exposes authenticated `/jobs/video/render-project`; Video Studio routes eligible current-session exports through it while retaining the mature legacy compositor as a safe fallback for projects whose media bytes are not locally available. |
 | FFmpeg production integration | CONNECTED / PARTIAL | 8096 now runs real authenticated project rendering with FFmpeg filtergraphs for video/audio/overlay/text composition, progress, cancellation and R2 output. The legacy compositor remains available as a transition fallback. |
 | AI enhancement | CONNECTED / PARTIAL | Production API exposes authenticated FFmpeg-based AI enhancement jobs; Video Studio now uploads the selected clip, starts the production job, polls progress, downloads the result, and adds the enhanced clip back into the real timeline. Advanced model-based upscaling/stabilization remains a future engine upgrade. |
@@ -90,7 +90,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 
 1. Unify the production processing architecture under the 8096 service.
 2. Build a production project-render route compatible with the existing timeline schema before migrating Video Studio export.
-3. Connect remaining Audio Studio mixdown/mastering paths to the production job system.
+3. Finish Audio Studio production parity: sidechain ducking, richer effect parameter mapping, mastering controls and deterministic output QA.
 4. Build a global command/history architecture for true cross-studio Undo/Redo.
 5. Connect AI jobs to authenticated storage + project state + progress/cancel/retry.
 6. Replace decorative/simple Home cards for features that are not yet wired.
@@ -109,7 +109,7 @@ No feature is considered complete until its UI, engine, persistence, preview and
 
 P0-A: Production processing unification
 
-> Current progress: video AI enhancement, production audio cleaning, authenticated project rendering, and eligible production audio mixdown are connected; advanced audio parity and broader project persistence remain migration work.
+> Current progress: video AI enhancement, production audio cleaning, authenticated project rendering, and eligible production audio mixdown are connected; clip/track audio automation and master limiting now reach the production FFmpeg path, while sidechain ducking, richer effect parity and broader project persistence remain migration work.
 P0-B: Global Undo/Redo + command system
 P0-C: Video render/compositor integration — production project route is now connected; motion keyframes and verified blend modes are preserved; remaining work is true cross-clip transition parity, broader feature verification and fallback retirement.
 P0-D: Audio engine integration
