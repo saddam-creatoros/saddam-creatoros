@@ -16,6 +16,9 @@ class CreatorOSProductionApiV63 {
   Future<Map<String,dynamic>> createProject(String name,{String type='video',Map<String,dynamic> data=const {}})=>_post('/projects',{'name':name,'type':type,'data':data});
   Future<Map<String,dynamic>> updateProject(String id,Map<String,dynamic> data,{int? version})=>_put('/projects/$id',data,version);
   Future<Map<String,dynamic>> assets()=>_get('/storage/assets');
+  Future<void> deleteAsset(String assetId) async { await _delete('/storage/assets/$assetId'); }
+  Future<Map<String,dynamic>> createShareLink({String? assetId,String? projectId,int expiresInHours=168}) => _post('/share-links', {'assetId':assetId,'projectId':projectId,'expiresInHours':expiresInHours});
+  Future<void> revokeShareLink(String token) async { await _delete('/share-links/$token'); }
   Future<Map<String,dynamic>> entitlement()=>_get('/billing/entitlement');
   Future<Map<String,dynamic>> checkout()=>_post('/billing/checkout-session',{});
   Future<Map<String,dynamic>> health()=>_get('/health');
