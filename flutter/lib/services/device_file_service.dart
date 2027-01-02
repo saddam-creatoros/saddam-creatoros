@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'production_api_v63.dart';
 
 enum CreatorOSFileType { image, video, audio, project, other }
 
@@ -67,10 +69,19 @@ class DeviceFileService {
     return SharePlus.instance.share(ShareParams(title: title, text: body));
   }
 
-  static Future<ShareResult> shareFile(CreatorOSDeviceFile file, {String? text, String? title}) =>
-      SharePlus.instance.share(ShareParams(title: title ?? file.name, text: text, files: [XFile.fromData(file.bytes, name: file.name, mimeType: _mimeFor(file.extension))]));
+  static Future<Map<String,dynamic>?> publishAndCreateShareLink(CreatorOSDeviceFile file, {int expiresInHours = 168}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    if (token == null || token.isEmpty) throw Exception('Please sign in before creating a share link.');
+    final api = CreatorOSProductionApiV63(token: token);
+    final uploaded = await api.uploadAsset(name: file.name, mimeType: mimeFor(file.extension), bytes: file.bytes);
+    return api.createShareLink(assetId: uploaded['id']?.toString(), expiresInHours: expiresInHours);
+  }
 
-  static String _mimeFor(String extension) {
+  static String mimeFor(String extension) {CreatorOSDeviceFile file, {String? text, String? title}) =>
+      SharePlus.instance.share(ShareParams(title: title ?? file.name, text: text, files: [XFile.fromData(file.bytes, name: file.name, mimeType: mimeFor(file.extension))]));
+
+  static String mimeFor(String extension) {
     switch (extension.toLowerCase()) {
       case 'png': return 'image/png';
       case 'jpg':
