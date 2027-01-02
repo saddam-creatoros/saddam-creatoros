@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -22,11 +22,13 @@ function probe(path) {
 }
 
 function measure(path) {
-  const out = run(ffmpeg, [
+  const p = spawnSync(ffmpeg, [
     '-hide_banner', '-nostats', '-i', path,
     '-filter_complex', 'ebur128=peak=true',
     '-f', 'null', '-',
-  ]);
+  ], { encoding: 'utf8' });
+  assert.equal(p.status, 0, p.stderr);
+  const out = String(p.stderr || '') + String(p.stdout || '');
   const integrated = out.match(/I:\s+(-?\d+(?:\.\d+)?)\s+LUFS/);
   const truePeak = out.match(/Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS/);
   return {
