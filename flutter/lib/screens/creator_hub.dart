@@ -4,6 +4,7 @@ import 'design_studio.dart';
 import 'three_d_studio.dart';
 import 'video_studio_v32.dart';
 import 'audio_studio_v57.dart';
+import '../services/device_file_service.dart';
 
 class CreatorHub extends StatefulWidget {
   const CreatorHub({super.key});
@@ -13,6 +14,7 @@ class CreatorHub extends StatefulWidget {
 
 class _CreatorHubState extends State<CreatorHub> {
   int nav = 0;
+  final List<CreatorOSDeviceFile> deviceFiles = [];
 
   final recent = const [
     ('YouTube Video Edit', 'Video', 'Today · 03:24', Icons.movie_creation_outlined),
@@ -136,6 +138,7 @@ class _CreatorHubState extends State<CreatorHub> {
           _navTile(Icons.folder_outlined, 'Projects', 6, compact: compact),
           _navTile(Icons.grid_view_outlined, 'Templates', 7, compact: compact),
           _navTile(Icons.photo_library_outlined, 'Assets', 8, compact: compact),
+          _navTile(Icons.folder_copy_outlined, 'Device Files', 9, compact: compact),
           const Spacer(),
           _navTile(Icons.person_outline_rounded, 'Profile', 12, compact: compact),
           const SizedBox(height: 12),
@@ -222,6 +225,7 @@ class _CreatorHubState extends State<CreatorHub> {
     if (nav == 6) return _projectsPage(mobile);
     if (nav == 7) return _templatesPage(mobile);
     if (nav == 8) return _assetsPage(mobile);
+    if (nav == 9) return _deviceFilesPage(mobile);
     if (nav == 12) return _profilePage(mobile);
     return _homePage(mobile);
   }
@@ -469,6 +473,83 @@ Widget _hero(bool mobile) {
         mobile,
       );
 
+  Widget _deviceFilesPage(bool mobile) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(mobile ? 18 : 36, 28, mobile ? 18 : 36, 96),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 48, height: 48, decoration: BoxDecoration(color: CreatorOSDesign.violet.withOpacity(.16), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.folder_copy_outlined, color: CreatorOSDesign.violet)),
+          const SizedBox(width: 13),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Device Files', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+            Text('Import, organize, edit, export and share your device media.', style: TextStyle(color: CreatorOSDesign.muted, fontSize: 13)),
+          ])),
+          FilledButton.icon(onPressed: _importDeviceFiles, icon: const Icon(Icons.file_upload_outlined), label: const Text('Import')),
+        ]),
+        const SizedBox(height: 22),
+        if (deviceFiles.isEmpty) Container(width: double.infinity, padding: const EdgeInsets.all(28), decoration: BoxDecoration(color: CreatorOSDesign.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: CreatorOSDesign.border)), child: const Column(children: [Icon(Icons.folder_open_outlined, size: 46, color: CreatorOSDesign.muted), SizedBox(height: 12), Text('No imported files yet', style: TextStyle(fontWeight: FontWeight.w800)), SizedBox(height: 5), Text('Bring photos, video, audio or CreatorOS projects from your device.', textAlign: TextAlign.center, style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12))]))
+        else ...deviceFiles.map(_deviceFileCard),
+      ]),
+    );
+  }
+
+  Widget _deviceFileCard(CreatorOSDeviceFile file) {
+    final icon = switch (file.type) {
+      CreatorOSFileType.image => Icons.image_outlined,
+      CreatorOSFileType.video => Icons.movie_outlined,
+      CreatorOSFileType.audio => Icons.graphic_eq,
+      CreatorOSFileType.project => Icons.description_outlined,
+      CreatorOSFileType.other => Icons.insert_drive_file_outlined,
+    };
+    return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: CreatorOSDesign.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: CreatorOSDesign.border)), child: Row(children: [
+      Container(width: 48, height: 48, decoration: BoxDecoration(color: CreatorOSDesign.surface3, borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: CreatorOSDesign.violet)),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 3), Text('\${_formatBytes(file.sizeBytes)} • \${file.type.name}', style: const TextStyle(fontSize: 11, color: CreatorOSDesign.muted))])),
+      PopupMenuButton<String>(tooltip: 'File actions', onSelected: (action) => _deviceFileAction(action, file), itemBuilder: (_) => const [
+        PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Open in studio'))),
+        PopupMenuItem(value: 'download', child: ListTile(leading: Icon(Icons.download_outlined), title: Text('Save to device'))),
+        PopupMenuItem(value: 'share', child: ListTile(leading: Icon(Icons.share_outlined), title: Text('Share to apps'))),
+        PopupMenuItem(value: 'link', child: ListTile(leading: Icon(Icons.link_outlined), title: Text('Share link'))),
+        PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Delete from CreatorOS'))),
+      ]),
+    ]));
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '\${bytes} B';
+    if (bytes < 1024 * 1024) return '\${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '\${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _importDeviceFiles() async {
+    try {
+      final picked = await DeviceFileService.pickFiles();
+      if (!mounted || picked.isEmpty) return;
+      setState(() => deviceFiles.addAll(picked));
+      _snack('\${picked.length} file(s) imported into CreatorOS.');
+    } catch (e) { if (mounted) _snack('Import failed: $e'); }
+  }
+
+  Future<void> _deviceFileAction(String action, CreatorOSDeviceFile file) async {
+    if (action == 'delete') {
+      final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Delete from CreatorOS?'), content: Text('This removes “\${file.name}” from the current CreatorOS library. The original file on your device is not deleted.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))]));
+      if (confirm == true && mounted) { setState(() => deviceFiles.removeWhere((f) => f.id == file.id)); _snack('Removed from CreatorOS.'); }
+      return;
+    }
+    if (action == 'download') { final path = await DeviceFileService.saveBytes(bytes: file.bytes, fileName: file.name); if (mounted) _snack(path == null ? 'Save cancelled.' : 'Saved to device.'); return; }
+    if (action == 'share') { await DeviceFileService.shareFile(file, title: 'Share \${file.name}'); return; }
+    if (action == 'link') { if (mounted) await showDialog(context: context, builder: (_) => const AlertDialog(title: Text('Share link'), content: Text('A shareable web link is created when this project/output is published through CreatorOS. Local device files stay private until published.'))); return; }
+    if (action == 'edit') {
+      switch (file.type) {
+        case CreatorOSFileType.video: if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoStudioV32())); break;
+        case CreatorOSFileType.audio: if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const AudioStudioV57())); break;
+        case CreatorOSFileType.image: if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const DesignStudio())); break;
+        default: _snack('This file type does not have a CreatorOS editor yet.');
+      }
+    }
+  }
+
+  void _snack(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   Widget _assetsPage(bool mobile) => _simplePage(
         'Assets',
         'Keep your media organized.',
