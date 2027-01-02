@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 class CreatorOSDesign {
-  static const bg = Color(0xFF0B0B10);
-  static const surface = Color(0xFF15151D);
-  static const surface2 = Color(0xFF1D1D27);
+  static const bg = Color(0xFF090A0F);
+  static const surface = Color(0xFF11131A);
+  static const surface2 = Color(0xFF171A22);\n  static const surface3 = Color(0xFF1D202A);
   static const violet = Color(0xFF8B5CF6);
   static const cyan = Color(0xFF22D3EE);
-  static const text = Color(0xFFF8FAFC);
-  static const muted = Color(0xFF94A3B8);
-  static const border = Color(0xFF2A2A36);
+  static const text = Color(0xFFF7F7FA);
+  static const muted = Color(0xFF9AA3B2);
+  static const border = Color(0xFF262B36);\n  static const violetBright = Color(0xFFA78BFA);
 
   static ThemeData dark() => ThemeData(
     brightness: Brightness.dark,
