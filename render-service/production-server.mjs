@@ -309,7 +309,7 @@ app.post('/jobs/video/render',auth,requireDb,requireStorage,async(req,res)=>{
         if(filters.length) args.push('-vf',filters.join(','));
         args.push('-c:v','libx264','-preset','veryfast','-crf','20','-c:a','aac','-b:a','192k',output);
         await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[20,job.id]);
-        await runFfmpeg(args,job.id,projectLength(normalized));
+        await runFfmpeg(args,job.id);
         const key='users/'+req.user.sub+'/outputs/'+job.id+'/output.mp4';
         const body=await fs.readFile(output);
         await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:body,ContentType:'video/mp4'}));
