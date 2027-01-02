@@ -314,7 +314,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
           const SizedBox(height:8),
           const Text('AI masking, tracking, multicam, transcription, proxy generation and production enhancement remain backend-engine requirements and are not presented as fake completed tools.',style:TextStyle(color:Colors.white38,fontSize:11)),
         ]),
-      )))),
+      ))),
     );
   }
 
