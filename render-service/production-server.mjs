@@ -479,8 +479,24 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
             if(Math.abs(pan)>.001||t.panKeyframes?.length)f+=`,stereotools=balance_in='${escapeFilterExpr(panExpr)}'`;
             if(!c.effectsBypass){
               const eqLow=Number(c.eqLow??c.eqGain??0),eqMid=Number(c.eqMid??c.eqGain??0),eqHigh=Number(c.eqHigh??c.eqGain??0);if(Math.abs(eqLow)>.01)f+=',equalizer=f=120:t=q:w=1:g='+Math.max(-12,Math.min(12,eqLow)).toFixed(3);if(Math.abs(eqMid)>.01)f+=',equalizer=f=1000:t=q:w=1:g='+Math.max(-12,Math.min(12,eqMid)).toFixed(3);if(Math.abs(eqHigh)>.01)f+=',equalizer=f=8000:t=q:w=1:g='+Math.max(-12,Math.min(12,eqHigh)).toFixed(3);
-              const comp=Number(c.compressor??0);if(comp>.01)f+=',acompressor=threshold=-24dB:ratio='+((1+comp*7).toFixed(2))+':attack=20:release=120';
-              const gate=Number(c.gate??0);if(gate>.01)f+=',agate=threshold='+(-60+gate*35).toFixed(2)+'dB:ratio=2:attack=10:release=100';
+              const comp=Number(c.compressor??0);
+              if(comp>.01){
+                const threshold=c.compressorThreshold!=null?Number(c.compressorThreshold):(-18-comp*18);
+                const ratio=c.compressorRatio!=null?Number(c.compressorRatio):(1+comp*7);
+                const attack=c.compressorAttack!=null?Number(c.compressorAttack):20;
+                const release=c.compressorRelease!=null?Number(c.compressorRelease):120;
+                const makeup=c.compressorMakeup!=null?Number(c.compressorMakeup):(1+comp*1.5);
+                f+=',acompressor=threshold='+Math.max(-80,Math.min(0,threshold)).toFixed(2)+'dB:ratio='+Math.max(1,Math.min(20,ratio)).toFixed(2)+':attack='+Math.max(.01,Math.min(2000,attack)).toFixed(2)+':release='+Math.max(.01,Math.min(9000,release)).toFixed(2)+':makeup='+Math.max(1,Math.min(64,makeup)).toFixed(3)+':detection=rms:link=average';
+              }
+              const gate=Number(c.gate??0);
+              if(gate>.01){
+                const threshold=c.gateThreshold!=null?Number(c.gateThreshold):(-60+gate*35);
+                const range=c.gateRange!=null?Number(c.gateRange):(.06125+gate*.35);
+                const ratio=c.gateRatio!=null?Number(c.gateRatio):(2+gate*6);
+                const attack=c.gateAttack!=null?Number(c.gateAttack):10;
+                const release=c.gateRelease!=null?Number(c.gateRelease):100;
+                f+=',agate=threshold='+Math.max(-80,Math.min(0,threshold)).toFixed(2)+'dB:range='+Math.max(0,Math.min(1,range)).toFixed(4)+':ratio='+Math.max(1,Math.min(9000,ratio)).toFixed(2)+':attack='+Math.max(.01,Math.min(9000,attack)).toFixed(2)+':release='+Math.max(.01,Math.min(9000,release)).toFixed(2)+':detection=rms:link=average';
+              }
               const lim=Number(c.limiter??0);if(lim>.01)f+=',alimiter=limit='+Math.max(.1,1-lim*.5).toFixed(3)+':level_in=1';
               const rev=Number(c.reverb??0);if(rev>.01)f+=',aecho=0.8:0.88:'+Math.round(40+rev*180)+':'+Math.min(.6,rev).toFixed(3);
             }
