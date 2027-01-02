@@ -182,6 +182,19 @@ function projectAtempo(speed){let s=Number(speed||1),p=[];while(s>2){p.push('ate
 function projectFlat(p,kind){return (p.tracks||[]).filter(t=>t.kind===kind).flatMap(t=>(t.clips||[]).map(c=>({...c,trackKind:kind}))).filter(c=>c.sourcePath);}
 function projectLength(p){let m=1;for(const t of p.tracks||[])for(const c of t.clips||[])m=Math.max(m,projectSec(c)+projectDur(c)/Math.max(.25,Number(c.speed||1)));return m+.25;}
 
+function keyframeExpr(clip, property, fallback, startGlobal, localDuration){
+  const raw=clip?.keyframes?.[property];
+  if(!raw || typeof raw!=='object') return String(fallback);
+  const pts=Object.entries(raw).map(([time,value])=>({t:(Number(time)/1e6)-Number(startGlobal),v:Number(value)}))
+    .filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.v)&&p.t>=0&&p.t<=localDuration)
+    .sort((a,b)=>a.t-b.t);
+  if(!pts.length)return String(fallback);
+  const q=n=>Number(n).toFixed(6);
+  if(pts.length===1)return q(pts[0].v);
+  let expr=q(pts[pts.length-1].v);
+  for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],s=(b.v-a.v)/Math.max(.000001,b.t-a.t);expr=`if(lt(t,${q(b.t)}),${q(a.v)}+(${q(s)})*(t-${q(a.t)}),${expr})`;}
+  return `if(lt(t,${q(pts[0].t)}),${q(pts[0].v)},${expr})`;
+}
 function buildProductionProjectArgs(job, output){
   const p=job.project||{}, videos=projectFlat(p,'video'), audios=projectFlat(p,'audio'), overlays=projectFlat(p,'overlay');
   const texts=(p.tracks||[]).filter(t=>t.kind==='text').flatMap(t=>t.clips||[]);
@@ -200,13 +213,13 @@ function buildProductionProjectArgs(job, output){
     if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
     f+=\`,scale=iw*\${Number(c.width||1).toFixed(5)}:ih*\${Number(c.height||1).toFixed(5)}:force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba\`;
     if(Number(c.brightness||0)!==0||Number(c.contrast||1)!==1||Number(c.saturation||1)!==1)f+=\`,eq=brightness=\${Number(c.brightness||0).toFixed(4)}:contrast=\${Number(c.contrast||1).toFixed(4)}:saturation=\${Number(c.saturation||1).toFixed(4)}\`;
-    if(Number(c.rotation||0)!==0)f+=\`,rotate=\${(Number(c.rotation)*Math.PI/180).toFixed(6)}:fillcolor=black\`;
+    if(Number(c.rotation||0)!==0||c.keyframes?.rotation){const kr=keyframeExpr(c,'rotation',Number(c.rotation||0),start,clipDur).replaceAll('t',\`if(lt(t,\${start.toFixed(6)}),0,t-\${start.toFixed(6)})\`);f+=\`,rotate=(\${kr}*PI/180):fillcolor=black\`}
     if(Number(c.opacity||1)<.999)f+=\`,colorchannelmixer=aa=\${Number(c.opacity).toFixed(4)}\`;
     const clipDur=du/Math.max(.25,speed);
     if(c.transitionIn==='fade')f+=\`,fade=t=in:st=0:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
     if(c.transitionOut==='fade')f+=\`,fade=t=out:st=\${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
     f+=\`[\${label}]\`;vf.push(f);
-    const out=\`comp\${vi}\`;vf.push(\`[\${current}][\${label}]overlay=x=(W-w)*\${Number(c.x||0).toFixed(5)}:y=(H-h)*\${Number(c.y||0).toFixed(5)}:enable='between(t,\${start},\${start+clipDur})':eof_action=pass[\${out}]\`);current=out;
+    const out=\`comp\${vi}\`;const localT=\`if(lt(t,\${start.toFixed(6)}),0,t-\${start.toFixed(6)})\`;const kx=keyframeExpr(c,'x',Number(c.x||0),start,clipDur).replaceAll('t',localT);const ky=keyframeExpr(c,'y',Number(c.y||0),start,clipDur).replaceAll('t',localT);vf.push(\`[\${current}][\${label}]overlay=x=(W-w)*(\${kx}):y=(H-h)*(\${ky}):enable='between(t,\${start},\${start+clipDur})':eof_action=pass[\${out}]\`);current=out;
   }
   for(const c of overlays){
     const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`ov\${idx}\`;
