@@ -44,6 +44,11 @@ class _DesignStudioState extends State<DesignStudio> {
     _DesignObject(id:'shape',name:'Hero Shape',kind:_Kind.shape,position:const Offset(618,282),size:const Size(122,122),color:CreatorOSDesign.violet,shapeIcon:Icons.circle,fillType:_FillType.linear,shadow:true),
     _DesignObject(id:'logo',name:'Logo',kind:_Kind.text,position:const Offset(84,350),size:const Size(160,40),text:'CreatorOS',fontSize:20,fontWeight:FontWeight.w900,color:const Color(0xFF111827)),
   ]);
+  }
+
+  @override
+  void initState(){
+    super.initState();
     _applyGuidedPreset();
   }
 
