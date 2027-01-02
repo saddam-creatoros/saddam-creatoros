@@ -235,8 +235,79 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
     finally{if(mounted)setState(()=>processing=false);}
   }
 
-  Future<void> importAudio() async {final f=await FilePicker.pickFile(type:FileType.custom,allowedExtensions:['mp3','wav','m4a','aac','flac','ogg']);if(f==null)return;final bytes=await f.readAsBytes();setState(()=>status='Uploading ${f.name}…');try{final up=await api.upload(path:f.path,bytes:bytes,filename:f.name);final c=AudioClipV49(id:DateTime.now().microsecondsSinceEpoch.toString(),name:f.name,sourcePath:up['sourcePath'],bytes:bytes,trimOut:60);track!.clips.add(c);selectedClip=track!.clips.length-1;setState(()=>status='Imported ${f.name} to ${track!.name}'); _loadWaveform(c);}catch(e){setState(()=>status='Import failed: $e');}}
-  Future<void> toggleRecord() async {if(recording){final path=await recorder.stop();setState(()=>recording=false);if(path==null){setState(()=>status='Recording cancelled');return;}if(kIsWeb){setState(()=>status='Web recording captured as a browser blob; attach/upload adapter required for server mixdown.');return;}try{setState(()=>status='Uploading recording…');final up=await api.upload(path:path,filename:'voiceover_${DateTime.now().millisecondsSinceEpoch}.wav');final c=AudioClipV49(id:DateTime.now().microsecondsSinceEpoch.toString(),name:'Voiceover Take',sourcePath:up['sourcePath'],start:playhead,trimOut:60);track!.clips.add(c);selectedClip=track!.clips.length-1;setState(()=>status='Voiceover added at ${_fmt(playhead)}'); _loadWaveform(c);}catch(e){setState(()=>status='Recording upload failed: $e');}}else{if(!await recorder.hasPermission()){setState(()=>status='Microphone permission denied');return;}String path='';if(!kIsWeb){final dir=await getTemporaryDirectory();path='${dir.path}/creatoros_take_${DateTime.now().millisecondsSinceEpoch}.wav';}await recorder.start(const RecordConfig(encoder:AudioEncoder.wav,sampleRate:48000,numChannels:2),path:path);setState(() { recording=true; status='Recording…'; });}}
+  Future<double> _resolveAudioDuration(String sourcePath) async {
+    AudioPlayer? probe;
+    try {
+      probe = AudioPlayer();
+      await probe.setUrl(api.resolve(sourcePath));
+      final d = probe.duration?.inMilliseconds;
+      if (d != null && d > 0) return d / 1000.0;
+    } catch (_) {
+      // Duration metadata can be unavailable for some remote/browser sources.
+    } finally {
+      await probe?.dispose();
+    }
+    return 60.0;
+  }
+
+  Future<void> importAudio() async {
+    final f=await FilePicker.pickFile(type:FileType.custom,allowedExtensions:['mp3','wav','m4a','aac','flac','ogg']);
+    if(f==null)return;
+    final bytes=await f.readAsBytes();
+    setState(()=>status='Uploading ${f.name}…');
+    try{
+      final up=await api.upload(path:f.path,bytes:bytes,filename:f.name);
+      final sourcePath=up['sourcePath']?.toString()??'';
+      if(sourcePath.isEmpty) throw Exception('Audio upload did not return a source path.');
+      final duration=await _resolveAudioDuration(sourcePath);
+      final c=AudioClipV49(
+        id:DateTime.now().microsecondsSinceEpoch.toString(),
+        name:f.name,
+        sourcePath:sourcePath,
+        bytes:bytes,
+        trimOut:duration,
+      );
+      track!.clips.add(c);
+      selectedClip=track!.clips.length-1;
+      setState(()=>status='Imported ${f.name} • ${duration.toStringAsFixed(1)}s');
+      _loadWaveform(c);
+    }catch(e){setState(()=>status='Import failed: $e');}
+  }
+  Future<void> toggleRecord() async {
+    if(recording){
+      final path=await recorder.stop();
+      setState(()=>recording=false);
+      if(path==null){setState(()=>status='Recording cancelled');return;}
+      if(kIsWeb){setState(()=>status='Web recording captured as a browser blob; attach/upload adapter required for server mixdown.');return;}
+      try{
+        setState(()=>status='Uploading recording…');
+        final up=await api.upload(path:path,filename:'voiceover_${DateTime.now().millisecondsSinceEpoch}.wav');
+        final sourcePath=up['sourcePath']?.toString()??'';
+        if(sourcePath.isEmpty) throw Exception('Recording upload did not return a source path.');
+        final duration=await _resolveAudioDuration(sourcePath);
+        final c=AudioClipV49(
+          id:DateTime.now().microsecondsSinceEpoch.toString(),
+          name:'Voiceover Take',
+          sourcePath:sourcePath,
+          start:playhead,
+          trimOut:duration,
+        );
+        track!.clips.add(c);
+        selectedClip=track!.clips.length-1;
+        setState(()=>status='Voiceover added at ${_fmt(playhead)} • ${duration.toStringAsFixed(1)}s');
+        _loadWaveform(c);
+      }catch(e){setState(()=>status='Recording upload failed: $e');}
+    }else{
+      if(!await recorder.hasPermission()){setState(()=>status='Microphone permission denied');return;}
+      String path='';
+      if(!kIsWeb){
+        final dir=await getTemporaryDirectory();
+        path='${dir.path}/creatoros_take_${DateTime.now().millisecondsSinceEpoch}.wav';
+      }
+      await recorder.start(const RecordConfig(encoder:AudioEncoder.wav,sampleRate:48000,numChannels:2),path:path);
+      setState(() { recording=true; status='Recording…'; });
+    }
+  }
   Future<void> _loadWaveform(AudioClipV49 c) async {
     try { final peaks=await api.waveform(c.sourcePath,samples:240); if(mounted)setState(()=>waveforms[c.id]=peaks); } catch (_) {}
   }
