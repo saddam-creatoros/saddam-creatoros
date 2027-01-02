@@ -424,6 +424,31 @@ app.post('/jobs/audio/clean',auth,requireDb,requireStorage,async(req,res)=>{
   } catch(e){ console.error(e); res.status(500).json({error:'AUDIO_JOB_FAILED'}); }
 });
 
+app.post('/jobs/audio/extract',auth,requireDb,requireStorage,async(req,res)=>{
+  try {
+    const {assetId}=req.body||{};
+    const asset=(await pool.query('select * from assets where id=$1 and owner_id=$2 and status=$3',[assetId,req.user.sub,'ready'])).rows[0];
+    if(!asset)return res.status(404).json({error:'ASSET_NOT_READY'});
+    if(!String(asset.mime_type||'').startsWith('video/'))return res.status(400).json({error:'VIDEO_ASSET_REQUIRED'});
+    const job=await createJob(req.user.sub,'audio_extract',{assetId});
+    res.status(202).json({id:job.id,status:job.status,progress:0});
+    (async()=>{
+      let tmp;
+      try{
+        await pool.query('update processing_jobs set status=$1,progress=$2,updated_at=now() where id=$3',['running',5,job.id]);
+        tmp=await downloadAssetToTemp(asset);
+        const output=tmp.dir+'/extracted.wav';
+        await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[20,job.id]);
+        await runFfmpeg(['-i',tmp.input,'-map','0:a:0','-vn','-c:a','pcm_s16le','-ar','48000','-ac','2',output],job.id);
+        const key='users/'+req.user.sub+'/outputs/'+job.id+'/extracted.wav';
+        await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:await fs.readFile(output),ContentType:'audio/wav'}));
+        await finishJob(job.id,'completed',100,{key,mimeType:'audio/wav',name:'CreatorOS-Extracted-'+job.id+'.wav'});
+      }catch(e){console.error('audio extract job',job.id,e);await finishJob(job.id,'failed',0,{error:e.message});}
+      finally{if(tmp)await fs.rm(tmp.dir,{recursive:true,force:true}).catch(()=>{});}
+    })();
+  } catch(e){console.error(e);res.status(500).json({error:'AUDIO_EXTRACT_JOB_FAILED'});}
+});
+
 
 app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
   try {
