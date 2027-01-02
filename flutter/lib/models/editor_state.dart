@@ -245,8 +245,29 @@ class EditorState extends ChangeNotifier {
     }
     selectedClipId=right.id;notifyListeners();
   }
-  void deleteSelected(){final id=selectedClipId;if(id==null)return;final f=_findWithTrack(id);if(f==null||f.$1.locked)return;checkpoint();final start=f.$2.start,len=f.$2.timelineDuration;f.$1.clips.remove(f.$2);if(rippleMode){for(final c in f.$1.clips){if(c.start>=start)c.start-=len;}}selectedClipId=null;notifyListeners();}
-  void setSpeed(double v){final c=selectedClip;if(c==null)return;checkpoint();c.speed=v.clamp(.25,4);notifyListeners();}
+  void deleteSelected(){
+    final id=selectedClipId;if(id==null)return;final f=_findWithTrack(id);if(f==null||f.$1.locked)return;
+    final linked=_linkedClip(f.$2);final lf=linked==null?null:_findWithTrack(linked.id);
+    if(lf!=null&&lf.$1.locked)return;
+    checkpoint();
+    final start=f.$2.start,len=f.$2.timelineDuration;
+    f.$1.clips.remove(f.$2);
+    if(lf!=null){
+      final linkedStart=linked!.start,linkedLen=linked.timelineDuration;
+      lf.$1.clips.remove(linked);
+      if(rippleMode){for(final c in lf.$1.clips){if(c.start>=linkedStart)c.start-=linkedLen;}}
+    }
+    if(rippleMode){for(final c in f.$1.clips){if(c.start>=start)c.start-=len;}}
+    selectedClipId=null;notifyListeners();
+  }
+  void setSpeed(double v){
+    final c=selectedClip;if(c==null)return;final next=v.clamp(.25,4);
+    final linked=_linkedClip(c);final lf=linked==null?null:_findWithTrack(linked.id);
+    if(lf?.$1.locked==true)return;
+    checkpoint();c.speed=next;
+    if(linked!=null)linked.speed=next;
+    notifyListeners();
+  }
   void setVolume(double v){final c=selectedClip;if(c==null)return;checkpoint();c.volume=v.clamp(0,2);notifyListeners();}
   void toggleMute(){final c=selectedClip;if(c==null)return;checkpoint();c.muted=!c.muted;notifyListeners();}
   void setTransform({double? x,double? y,double? width,double? height,double? opacity}){final c=selectedClip;if(c==null)return;checkpoint();if(x!=null)c.x=x.clamp(0,1);if(y!=null)c.y=y.clamp(0,1);if(width!=null)c.width=width.clamp(.05,1);if(height!=null)c.height=height.clamp(.05,1);if(opacity!=null)c.opacity=opacity.clamp(0,1);notifyListeners();}
