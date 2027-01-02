@@ -119,7 +119,7 @@ class _CreatorHubState extends State<CreatorHub> {
     );
   }
 
-  Widget _desktopSidebar() {
+  Widget _desktopSidebar({required bool compact}) {
     return Container(
       width: 248,
       color: CreatorOSDesign.surface,
