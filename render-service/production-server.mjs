@@ -462,19 +462,19 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
             if(c.muted)f+=',volume=0';
             else {
               const clipAuto=Array.isArray(c.volumeKeyframes)&&c.volumeKeyframes.length
-                ? audioAutomationExpr(c.volumeKeyframes,Number(c.volume??1),'t',0,speed,Math.max(.01,(tout-tin)/speed))
+                ? audioAutomationExpr(c.volumeKeyframes,Number(c.volume??1),'t',0,1,Math.max(.01,(tout-tin)/speed))
                 : String(Number(c.volume??1));
               const trackAuto=Array.isArray(t.volumeKeyframes)&&t.volumeKeyframes.length
-                ? audioAutomationExpr(t.volumeKeyframes,trackGain,'t',start,speed,Math.max(.01,(tout-tin)/speed))
+                ? audioAutomationExpr(t.volumeKeyframes,trackGain,'t',start,1,Math.max(.01,(tout-tin)/speed))
                 : String(trackGain);
               const volumeExpr='('+clipAuto+')*('+trackAuto+')*('+busGain+')';
               if(Math.abs(gain-1)>.001||c.volumeKeyframes?.length||t.volumeKeyframes?.length)f+=`,volume='${escapeFilterExpr(volumeExpr)}':eval=frame`;
             }
             const pan=Math.max(-1,Math.min(1,trackPan+busPan));
             const trackPanAuto=Array.isArray(t.panKeyframes)&&t.panKeyframes.length
-              ? audioAutomationExpr(t.panKeyframes,trackPan,'t',start,speed,Math.max(.01,(tout-tin)/speed))
+              ? audioAutomationExpr(t.panKeyframes,trackPan,'t',start,1,Math.max(.01,(tout-tin)/speed))
               : String(trackPan);
-            const panExpr='('+trackPanAuto+')+('+busPan+')';
+            const panExpr='clip(-1,1,('+trackPanAuto+')+('+busPan+'))';
             if(Math.abs(pan)>.001||t.panKeyframes?.length)f+=`,stereotools=balance_in='${escapeFilterExpr(panExpr)}'`;
             if(!c.effectsBypass){
               const eq=Number(c.eqGain??0);if(Math.abs(eq)>.01)f+=',equalizer=f=1000:t=q:w=1:g='+Math.max(-12,Math.min(12,eq)).toFixed(3);
