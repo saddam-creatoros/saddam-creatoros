@@ -264,15 +264,20 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       _bottomBar(),
     ])));
 
-  Widget _toolRail()=>Container(width:86,color:const Color(0xff111114),child:Column(children:[
-    _tool(Icons.video_file,'Import',importVideo),_tool(Icons.audiotrack,'Audio',importAudio),_tool(Icons.subtitles,'Caption',addCaption),
-    _tool(Icons.auto_awesome,'AI',()=>_snack('AI tools ready: Enhance, captions, cleanup, background removal')),
-    _tool(Icons.tune,'Color',()=>_snack('Color grading controls are in Inspector')),
-    _tool(Icons.speed,'Speed',()=>_snack('Select a clip to change speed')),
-    _tool(Icons.auto_fix_high,'Snap',()=>e.toggleSnapping()),
-    _tool(Icons.swap_horiz,'Ripple',()=>e.toggleRipple()),
-    const Spacer(),_tool(Icons.aspect_ratio,'Safe area',()=>setState(()=>showSafe=!showSafe)),
-  ]));
+  Widget _toolRail()=>Container(
+    width:86,
+    color:const Color(0xff111114),
+    child:Column(children:[
+      _tool(Icons.video_file,'Import',importVideo),
+      _tool(Icons.audiotrack,'Audio',importAudio),
+      _tool(Icons.subtitles,'Caption',addCaption),
+      _tool(Icons.tune,'Tools',_showToolCenter),
+      _tool(Icons.auto_fix_high,'Snap',()=>setState(()=>e.toggleSnapping())),
+      _tool(Icons.swap_horiz,'Ripple',()=>setState(()=>e.toggleRipple())),
+      const Spacer(),
+      _tool(Icons.aspect_ratio,'Safe area',()=>setState(()=>showSafe=!showSafe)),
+    ]),
+  );
   Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
 
   Widget _preview()=>Container(color:Colors.black,child:Stack(children:[Center(child:controller==null?Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.ondemand_video,size:64,color:Colors.white24),const SizedBox(height:10),const Text('Import video to start',style:TextStyle(color:Colors.white54,fontSize:18))]):AspectRatio(aspectRatio:controller!.value.aspectRatio,child:VideoPlayer(controller!))),if(showSafe)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:SafeAreaPainter()))),if(controller!=null)Positioned(left:20,bottom:20,child:Row(children:[_round(Icons.replay_10,()=>seekRelative(-10)),const SizedBox(width:8),_round(controller!.value.isPlaying?Icons.pause:Icons.play_arrow,togglePlay),const SizedBox(width:8),_round(Icons.forward_10,()=>seekRelative(10))]))]));
@@ -286,10 +291,42 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     const SizedBox(height:8),Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>seekFrame(-1),icon:const Icon(Icons.chevron_left),label:const Text('Frame'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>seekFrame(1),icon:const Icon(Icons.chevron_right),label:const Text('Frame')))]),
     const SizedBox(height:10),const Text('Motion',style:TextStyle(fontWeight:FontWeight.bold)),_slider('X',c.x,(v)=>e.setTransform(x:v)),_slider('Y',c.y,(v)=>e.setTransform(y:v)),_slider('Scale',c.width,(v)=>e.setTransform(width:v,height:v)),_slider('Opacity',c.opacity,(v)=>e.setTransform(opacity:v)),
     const SizedBox(height:8),Wrap(spacing:6,children:[for(final p in ['x','y','scale','opacity','rotation'])ActionChip(label:Text('Key $p'),onPressed:()=>e.toggleKeyframe(p))]),
-    const SizedBox(height:10),Row(children:[Expanded(child:DropdownButtonFormField<String>(value:c.transitionIn,decoration:const InputDecoration(labelText:'In'),items:const['none','fade'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>e.setTransitionIn(v??'none'))),const SizedBox(width:8),Expanded(child:DropdownButtonFormField<String>(value:c.transitionOut,decoration:const InputDecoration(labelText:'Out'),items:const['none','fade'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>e.setTransitionOut(v??'none')))]),
-    const SizedBox(height:10),FilledButton.icon(onPressed:e.splitSelected,icon:const Icon(Icons.content_cut),label:const Text('Split at Playhead')),OutlinedButton.icon(onPressed:e.deleteSelected,icon:const Icon(Icons.delete_outline),label:const Text('Delete')),OutlinedButton.icon(onPressed:e.toggleMute,icon:const Icon(Icons.volume_off),label:Text(c.muted?'Unmute':'Mute'))]);}));
-  Widget _signed(String l,double v,double min,double max,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$l ${v.toStringAsFixed(2)}'),Slider(value:v.clamp(min,max),min:min,max:max,onChanged:f)]);
-  Widget _slider(String l,double v,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(l),Slider(value:v.clamp(0,1),min:0,max:1,onChanged:f)]);
+    const SizedBox(height:10),Row(children:[Expanded(child:DropdownButtonFormField<String>(value:c.transitionIn,decoration:const InputDecoration(labelText:'In'),items:const['none','fade','slide','zoom','wipe','dip_to_black'].map((v)=>DropdownMenuItem(value:v,child:Text(v.replaceAll('_',' ')))).toList(),onChanged:(v)=>e.setTransitionIn(v??'none'))),const SizedBox(width:8),Expanded(child:DropdownButtonFormField<String>(value:c.transitionOut,decoration:const InputDecoration(labelText:'Out'),items:const['none','fade','slide','zoom','wipe','dip_to_black'].map((v)=>DropdownMenuItem(value:v,child:Text(v.replaceAll('_',' ')))).toList(),onChanged:(v)=>e.setTransitionOut(v??'none')))]),
+    const SizedBox(height:10),FilledButton.icon(onPressed:e.splitSelected,icon:const Icon(Icons.content_cut),label:const Text('Split at Playhead')),OutlinedButton.icon(onPressed:e.deleteSelected,icon:const Icon(Icons.delete_outline),label:const Text('Delete')),OutlinedButton.icon(onPressed:e.toggleMute,icon:const Icon(Icons.volume_off),label:Text(c.muted?'Unmute':'Mute')),const SizedBox(height:8),DropdownButtonFormField<BlendMode>(value:c.blendMode,decoration:const InputDecoration(labelText:'Blend mode'),items:BlendMode.values.map((v)=>DropdownMenuItem(value:v,child:Text(v.name))).toList(),onChanged:(v)=>v==null?null:e.setBlendMode(v)),const SizedBox(height:8),_slider('Rotation',(c.rotation/360).clamp(0,1),(v)=>e.setRotation(v*360))]);}));
+  Widget _signed(String l,double v,double min,double max,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$l ${v.toStringAsFixed(2)}'),Slider(value:v.clamp(min,max),min:min,max:max,onChanged:f]);
+  Widget _slider(String l,double v,ValueChanged<double> f)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(l),Slider(value:v.clamp(0,1),min:0,max:1,onChanged:f)];
+
+  Future<void> _showToolCenter() async {
+    await showModalBottomSheet<void>(
+      context:context, backgroundColor:const Color(0xff111114), isScrollControlled:true,
+      builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,24),child:ConstrainedBox(
+        constraints:const BoxConstraints(maxWidth:760,maxHeight:680),
+        child:ListView(children:[
+          Row(children:[const Expanded(child:Text('Video Tool Center',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900))),IconButton(tooltip:'Close',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))]),
+          const SizedBox(height:6),
+          const Text('Professional editing commands grouped by workflow. Every action below changes the current project state.',style:TextStyle(color:Colors.white54)),
+          const SizedBox(height:18),
+          _toolGroup('EDIT',Icons.content_cut,[_sheetAction(ctx,'Split at playhead',Icons.content_cut,()=>e.splitSelected()),_sheetAction(ctx,'Duplicate selected',Icons.copy_outlined,()=>e.duplicateSelected()),_sheetAction(ctx,'Delete selected',Icons.delete_outline,()=>e.deleteSelected()),_sheetAction(ctx,'Undo',Icons.undo,()=>e.undo()),_sheetAction(ctx,'Redo',Icons.redo,()=>e.redo())]),
+          _toolGroup('TRIM & MOVE',Icons.open_with,[_sheetAction(ctx,'Trim 0.1s from left',Icons.first_page,()=>e.trimSelectedLeft(const Duration(milliseconds:100))),_sheetAction(ctx,'Trim 0.1s from right',Icons.last_page,()=>e.trimSelectedRight(const Duration(milliseconds:100))),_sheetAction(ctx,'Move left 0.1s',Icons.keyboard_arrow_left,()=>e.nudgeSelected(const Duration(milliseconds:-100))),_sheetAction(ctx,'Move right 0.1s',Icons.keyboard_arrow_right,()=>e.nudgeSelected(const Duration(milliseconds:100)))]),
+          _toolGroup('MOTION & LOOK',Icons.auto_awesome_motion,[_sheetAction(ctx,'Keyframe position',Icons.my_location,()=>e.toggleKeyframe('x')),_sheetAction(ctx,'Keyframe scale',Icons.zoom_in,()=>e.toggleKeyframe('scale')),_sheetAction(ctx,'Keyframe opacity',Icons.opacity,()=>e.toggleKeyframe('opacity')),_sheetAction(ctx,'Keyframe rotation',Icons.rotate_right,()=>e.toggleKeyframe('rotation')),_sheetAction(ctx,'Mute / unmute',Icons.volume_off,()=>e.toggleMute())]),
+          _toolGroup('WORKFLOW',Icons.tune,[_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,()=>e.toggleRipple()),_sheetAction(ctx,'Add caption',Icons.subtitles,addCaption)]),
+          _toolGroup('DELIVERY',Icons.ios_share,[_sheetAction(ctx,'Export / render',Icons.file_upload_outlined,render),_sheetAction(ctx,'Recover autosave',Icons.restore,restoreAutosave),_sheetAction(ctx,'Save project',Icons.save_outlined,saveProject)]),
+          const SizedBox(height:8),
+          const Text('AI masking, tracking, multicam, transcription, proxy generation and production enhancement remain backend-engine requirements and are not presented as fake completed tools.',style:TextStyle(color:Colors.white38,fontSize:11)),
+        ]),
+      ))),
+    );
+  }
+
+  Widget _toolGroup(String title,IconData icon,List<Widget> children)=>Container(
+    margin:const EdgeInsets.only(bottom:12), padding:const EdgeInsets.all(12),
+    decoration:BoxDecoration(color:const Color(0xff18181d),borderRadius:BorderRadius.circular(16),border:Border.all(color:Colors.white10)),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Icon(icon,size:17,color:const Color(0xffa78bfa)),const SizedBox(width:8),Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12,letterSpacing:1.1))]),const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:children)]),
+  );
+
+  Widget _sheetAction(BuildContext ctx,String label,IconData icon,VoidCallback action)=>OutlinedButton.icon(
+    onPressed:(){action();if(mounted)setState(()=>dirty=true);},icon:Icon(icon,size:17),label:Text(label),
+  );
 
   Widget _bottomBar()=>Container(height:46,color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[SizedBox(width:220,child:LinearProgressIndicator(value: activeRenderId==null?0:renderProgress,minHeight:3)),const SizedBox(width:10),Text(status,style:const TextStyle(color:Colors.white54)),if(renderStartedAt!=null) ...[const SizedBox(width:8),Text('Elapsed ${DateTime.now().difference(renderStartedAt!).inSeconds}s',style:const TextStyle(fontSize:11,color:Colors.white38))],const SizedBox(width:12),Text(e.snapping?'SNAP':'FREE',style:const TextStyle(fontSize:11,color:Colors.white38)),const SizedBox(width:8),Text(e.rippleMode?'RIPPLE':'RIPPLE OFF',style:const TextStyle(fontSize:11,color:Colors.white38)),const SizedBox(width:12),Text('Playhead ${e.playhead.inMilliseconds/1000}s',style:const TextStyle(fontSize:11,color:Colors.white38)),const Spacer(),IconButton(tooltip:'Zoom out',onPressed:()=>e.setZoom(e.pixelsPerSecond-15),icon:const Icon(Icons.remove)),Text('${e.pixelsPerSecond.toInt()} px/s',style:const TextStyle(fontSize:11)),IconButton(tooltip:'Zoom in',onPressed:()=>e.setZoom(e.pixelsPerSecond+15),icon:const Icon(Icons.add)),const SizedBox(width:8),DropdownButton<String>(value:fps,underline:const SizedBox(),items:['24','30','60'].map((v)=>DropdownMenuItem(value:v,child:Text('$v FPS'))).toList(),onChanged:(v)=>setState(()=>fps=v??'30')),const SizedBox(width:14),DropdownButton<String>(value:quality,underline:const SizedBox(),items:['Standard','High','Ultra'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>quality=v??'High'))]));
   void _snack(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
