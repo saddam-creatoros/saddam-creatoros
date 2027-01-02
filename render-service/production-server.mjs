@@ -192,8 +192,8 @@ function keyframeExpr(clip, property, fallback, startGlobal, localDuration, time
   const q=n=>Number(n).toFixed(6);
   if(pts.length===1)return q(pts[0].v);
   let expr=q(pts[pts.length-1].v);
-  for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],s=(b.v-a.v)/Math.max(.000001,b.t-a.t);expr=`if(lt(t,${q(b.t)}),${q(a.v)}+(${q(s)})*(t-${q(a.t)}),${expr})`;}
-  return `if(lt(t,${q(pts[0].t)}),${q(pts[0].v)},${expr})`;
+  for(let i=pts.length-2;i>=0;i--){const a=pts[i],b=pts[i+1],s=(b.v-a.v)/Math.max(.000001,b.t-a.t);expr=`if(lt(${timeExpr},${q(b.t)}),${q(a.v)}+(${q(s)})*(${timeExpr}-${q(a.t)}),${expr})`;}
+  return `if(lt(${timeExpr},${q(pts[0].t)}),${q(pts[0].v)},${expr})`;
 }
 function buildProductionProjectArgs(job, output){
   const p=job.project||{}, videos=projectFlat(p,'video'), audios=projectFlat(p,'audio'), overlays=projectFlat(p,'overlay');
