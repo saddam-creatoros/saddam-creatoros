@@ -262,7 +262,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       Expanded(child:Row(children:[_toolRail(),Expanded(child:_preview()),_inspector()])),
       SizedBox(height:350,child:ProTimelineV10(editor:e)),
       _bottomBar(),
-    ])));
+    ]))));
 
   Widget _toolRail()=>Container(
     width:86,
