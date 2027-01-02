@@ -74,6 +74,9 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
       case 'Music video':
         resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Music Video';
         break;
+      case 'Improve video quality':
+        resolution = '1080p'; fps = '30'; quality = 'High'; projectName = 'Video Enhancement';
+        break;
     }
   }
 
