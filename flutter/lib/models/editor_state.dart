@@ -197,10 +197,14 @@ class EditorState extends ChangeNotifier {
   void nudgeSelected(Duration delta){
     final f=_findWithTrack(selectedClipId);
     if(f==null||f.$1.locked)return;
+    final linked=_linkedClip(f.$2);final lf=linked==null?null:_findWithTrack(linked.id);
+    if(lf?.$1.locked==true)return;
     checkpoint();
-    final c=f.$2;
-    c.start=c.start+delta;
+    final c=f.$2;final actualStart=c.start+delta;
+    final applied=actualStart<Duration.zero?Duration.zero-c.start:delta;
+    c.start=c.start+applied;
     if(c.start<Duration.zero)c.start=Duration.zero;
+    if(linked!=null){linked.start+=applied;if(linked.start<Duration.zero)linked.start=Duration.zero;}
     notifyListeners();
   }
   void trimSelectedLeft(Duration delta)=>trimLeftBy(selectedClipId??'',delta);
