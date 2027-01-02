@@ -24,6 +24,10 @@ class CreatorOSProductionApiV63 {
   Future<Map<String,dynamic>> enhanceVideo(String assetId,{bool lighting=false}) =>
       _post('/jobs/ai/enhance', {'assetId':assetId,'enhancement':{'lighting':lighting}});
   Future<Map<String,dynamic>> cleanAudio(String assetId) => _post('/jobs/audio/clean', {'assetId':assetId});
+  Future<Map<String,dynamic>> preflightProject(Map<String,dynamic> project, List<Map<String,String>> assets) =>
+      _post('/jobs/video/render-project/preflight', {'project':project,'assets':assets});
+  Future<Map<String,dynamic>> renderProject(Map<String,dynamic> project, List<Map<String,String>> assets) =>
+      _post('/jobs/video/render-project', {'project':project,'assets':assets});
   Future<Map<String,dynamic>> job(String id)=>_get('/jobs/$id');
   Future<void> cancelJob(String id) async { await _delete('/jobs/$id'); }
 
