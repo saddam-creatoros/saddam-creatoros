@@ -24,6 +24,7 @@ class CreatorOSProductionApiV63 {
   Future<Map<String,dynamic>> enhanceVideo(String assetId,{bool lighting=false}) =>
       _post('/jobs/ai/enhance', {'assetId':assetId,'enhancement':{'lighting':lighting}});
   Future<Map<String,dynamic>> cleanAudio(String assetId) => _post('/jobs/audio/clean', {'assetId':assetId});
+  Future<Map<String,dynamic>> extractAudio(String assetId) => _post('/jobs/audio/extract', {'assetId':assetId});
   Future<Map<String,dynamic>> mixdownAudio(Map<String,dynamic> payload) => _post('/jobs/audio/mixdown', payload);
   Future<Map<String,dynamic>> renderProject(Map<String,dynamic> project, List<Map<String,String>> assets) =>
       _post('/jobs/video/render-project', {'project':project,'assets':assets});
