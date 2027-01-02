@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import '../config_creatoros.dart';
 
 class CreatorOSProductionApiV63 {
   final String baseUrl;
   String? token;
-  CreatorOSProductionApiV63({this.baseUrl='http://localhost:8096', this.token});
+  CreatorOSProductionApiV63({String? baseUrl, this.token}) : baseUrl=baseUrl ?? CreatorOSConfig.productionApi;
   Map<String,String> get _headers => {'Content-Type':'application/json', if(token!=null)'Authorization':'Bearer $token'};
 
   Future<Map<String,dynamic>> register(String email,String password,String name)=>_post('/auth/register',{'email':email,'password':password,'name':name});
