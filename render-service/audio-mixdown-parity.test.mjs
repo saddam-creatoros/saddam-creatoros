@@ -30,6 +30,7 @@ const checks = [
   ['studio exposes honest room/echo label', studio.includes("Room / Echo")],
   ['studio project schema is V57', studio.includes("const data={'version':57") && studio.includes("'version':57")],
   ['studio exposes honest limiter response control', studio.includes("_slider('Limiter Response',masterLimiter,0,1") && studio.includes('True Peak Ceiling remains the actual output ceiling.')],
+  ['imported audio duration is resolved before timeline insertion', studio.includes('Future<double> _resolveAudioDuration(String sourcePath)') && studio.includes('trimOut:duration') && studio.includes("status='Imported \\${f.name} • \\${duration.toStringAsFixed(1)}s'" )],
 ];
 
 for (const [name, ok] of checks) assert.ok(ok, name);
