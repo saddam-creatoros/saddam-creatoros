@@ -306,7 +306,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
                         final value=text.text.trim();
                         final duration=double.tryParse(seconds.text.trim()) ?? 5;
                         if(value.isEmpty || duration <= 0) return;
-                        Navigator.pop(ctx,(text:value,seconds:duration.clamp(.5,60),style:style));
+                        Navigator.pop(ctx,(text:value,seconds:duration.clamp(.5,60).toDouble(),style:style));
                       },
                       icon:const Icon(Icons.add),label:const Text('Add caption'),
                     )),
