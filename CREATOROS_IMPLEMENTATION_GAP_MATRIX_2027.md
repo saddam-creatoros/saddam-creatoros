@@ -33,6 +33,14 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 - Added deterministic source parity coverage in render-service/video-ripple-parity.test.mjs.
 - Flutter/device compilation is still pending in the current environment, so this is not yet labeled device-verified.
 
+### Video transition parity hardening — 2027-01-02
+- Audited CreatorOS transitions against current CapCut and Premiere workflows. Both competitors emphasize previewable transition libraries, categories/search, adjustable duration, and export fidelity; CreatorOS previously exposed styles that were not implemented consistently in both render paths. citeturn287040search0turn287040search2
+- Removed unverified `slide`, `zoom`, `wipe`, and `dip_to_black` choices from the active Inspector UI rather than exposing fake controls.
+- Added persisted `transitionInDuration` and `transitionOutDuration` with bounded 0.05–2.0 second controls.
+- Legacy and production renderers now honor the saved Fade in/out duration instead of silently using a fixed 0.35s value.
+- Added deterministic source parity coverage in `render-service/video-transition-parity.test.mjs`.
+- Next transition gap: true clip-to-clip transition previews/library (cross-dissolve, slide, zoom, wipe, etc.) with matching production implementation. Do not expose those styles until preview + legacy + production parity is complete.
+
 ### Implemented in this pass
 - Video: professional Tool Center grouped by Edit, Trim & Move, Motion & Look, Workflow and Delivery.
 - Video: duplicate selected clip, nudge selected clip, 100 ms trim-left/trim-right commands.
