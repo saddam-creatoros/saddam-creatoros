@@ -51,14 +51,6 @@ class _ThreeDStudioState extends State<ThreeDStudio>{
       const Divider(),
       Row(children:[const Expanded(child:Text('Scene Objects',style:TextStyle(fontWeight:FontWeight.w800))),IconButton(tooltip:'Rename',onPressed:active==null?null:renameSelected,icon:const Icon(Icons.drive_file_rename_outline,size:18)),IconButton(tooltip:'Duplicate',onPressed:active==null?null:duplicateSelected,icon:const Icon(Icons.content_copy,size:18)),IconButton(tooltip:'Delete',onPressed:active==null?null:deleteSelected,icon:const Icon(Icons.delete_outline,size:18))]),
 
-      const Text('3D PROPERTIES',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:18),
-      Text('Perspective ${scene.perspective.toStringAsFixed(0)}'),Slider(value:scene.perspective,min:300,max:1200,onChanged:(v)=>setState(()=>scene.perspective=v)),
-      const Divider(),const Text('Scene Objects',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),
-      Expanded(child:scene.objects.isEmpty?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.view_in_ar_outlined,size:40,color:Colors.white24),const SizedBox(height:8),const Text('Canvas is empty'),const SizedBox(height:4),const Text('Add a cube or sphere to begin.',style:TextStyle(fontSize:11,color:CreatorOSDesign.muted)),const SizedBox(height:8),OutlinedButton.icon(onPressed:()=>add('cube'),icon:const Icon(Icons.add),label:const Text('Add object'))])):ListView(children:scene.objects.map((o)=>ListTile(dense:true,selected:o.id==selected,leading:Icon(o.type=='sphere'?Icons.circle_outlined:Icons.view_in_ar_outlined,size:18),title:Text(o.name),subtitle:Text('${o.type} • Z ${o.transform.z.toStringAsFixed(0)}'),onTap:()=>setState(()=>selected=o.id))).toList())),
-      const SizedBox(height:8),
-      Text(status,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:CreatorOSDesign.muted)),
-
-      const SizedBox(height:8),const Text('3D foundation • cube, sphere, depth, perspective',style:TextStyle(color:CreatorOSDesign.muted,fontSize:10))
     ]));
   }
   @override Widget build(BuildContext context){
