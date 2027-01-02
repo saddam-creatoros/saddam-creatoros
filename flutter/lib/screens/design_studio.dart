@@ -77,8 +77,8 @@ class _DesignStudioState extends State<DesignStudio> {
     await showModalBottomSheet<void>(
       context:context,backgroundColor:CreatorOSDesign.surface,isScrollControlled:true,
       builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(20),child:Wrap(spacing:10,runSpacing:10,children:[
-        const SizedBox(width:double.infinity,child:Text('Design Tool Center',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900))),
-        const SizedBox(width:double.infinity,child:Text('Fast access to the tools already backed by the canvas engine.',style:TextStyle(color:CreatorOSDesign.muted))),
+        const SizedBox(width:340,child:Text('Design Tool Center',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900))),
+        const SizedBox(width:340,child:Text('Fast access to the tools already backed by the canvas engine.',style:TextStyle(color:CreatorOSDesign.muted))),
         _designToolButton(ctx,'Add text',Icons.text_fields,_addText),
         _designToolButton(ctx,'Elements',Icons.category_outlined,_showElements),
         _designToolButton(ctx,'Import image',Icons.image_outlined,_importImages),
