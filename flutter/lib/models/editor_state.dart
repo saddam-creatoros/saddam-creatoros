@@ -26,6 +26,8 @@ class EditorClip {
   double volume = 1;
   String transitionIn = 'none';
   String transitionOut = 'none';
+  double transitionInDuration = .35;
+  double transitionOutDuration = .35;
   BlendMode blendMode = BlendMode.normal;
   double brightness = 0;
   double contrast = 1;
@@ -49,6 +51,7 @@ class EditorClip {
     this.fontSize = 48,
     this.x = 0, this.y = 0, this.width = 1, this.height = 1,
     this.opacity = 1, this.volume = 1, this.transitionIn = 'none', this.transitionOut = 'none',
+    this.transitionInDuration = .35, this.transitionOutDuration = .35,
   }) : trimIn = trimIn ?? Duration.zero,
        trimOut = trimOut ?? sourceDuration;
 
@@ -60,7 +63,7 @@ class EditorClip {
     id: id, name: name, kind: kind, sourceDuration: sourceDuration,
     start: start, trimIn: trimIn, trimOut: trimOut, speed: speed,
     muted: muted, linkedClipId: linkedClipId, sourcePath: sourcePath, text: text, fontSize: fontSize,
-    x: x, y: y, width: width, height: height, opacity: opacity, volume: volume, transitionIn: transitionIn, transitionOut: transitionOut, blendMode: blendMode, brightness: brightness, contrast: contrast, saturation: saturation, rotation: rotation, keyframes: {for (final e in keyframes.entries) e.key: Map<String,double>.from(e.value)},
+    x: x, y: y, width: width, height: height, opacity: opacity, volume: volume, transitionIn: transitionIn, transitionOut: transitionOut, transitionInDuration: transitionInDuration, transitionOutDuration: transitionOutDuration, blendMode: blendMode, brightness: brightness, contrast: contrast, saturation: saturation, rotation: rotation, keyframes: {for (final e in keyframes.entries) e.key: Map<String,double>.from(e.value)},
   );
 
   Map<String,dynamic> toJson() => {
@@ -81,7 +84,7 @@ class EditorClip {
     speed: (j['speed'] as num).toDouble(), muted: j['muted'] ?? false,
     linkedClipId: j['linkedClipId'], sourcePath: j['sourcePath'], text: j['text'] ?? '', fontSize: (j['fontSize'] as num?)?.toDouble() ?? 48,
     x: (j['x'] as num?)?.toDouble() ?? 0, y: (j['y'] as num?)?.toDouble() ?? 0, width: (j['width'] as num?)?.toDouble() ?? 1, height: (j['height'] as num?)?.toDouble() ?? 1,
-    opacity: (j['opacity'] as num?)?.toDouble() ?? 1, volume: (j['volume'] as num?)?.toDouble() ?? 1, transitionIn: j['transitionIn'] ?? 'none', transitionOut: j['transitionOut'] ?? 'none', blendMode: BlendMode.values.firstWhere((v)=>v.name==(j['blendMode']??'normal'), orElse:()=>BlendMode.normal), brightness: (j['brightness'] as num?)?.toDouble() ?? 0, contrast: (j['contrast'] as num?)?.toDouble() ?? 1, saturation: (j['saturation'] as num?)?.toDouble() ?? 1, rotation: (j['rotation'] as num?)?.toDouble() ?? 0, keyframes: (j['keyframes'] as Map?)?.map((k,v)=>MapEntry(k.toString(), Map<String,double>.from((v as Map).map((a,b)=>MapEntry(a.toString(), (b as num).toDouble()))))) ?? {},
+    opacity: (j['opacity'] as num?)?.toDouble() ?? 1, volume: (j['volume'] as num?)?.toDouble() ?? 1, transitionIn: j['transitionIn'] ?? 'none', transitionOut: j['transitionOut'] ?? 'none', transitionInDuration: (j['transitionInDuration'] as num?)?.toDouble() ?? .35, transitionOutDuration: (j['transitionOutDuration'] as num?)?.toDouble() ?? .35, blendMode: BlendMode.values.firstWhere((v)=>v.name==(j['blendMode']??'normal'), orElse:()=>BlendMode.normal), brightness: (j['brightness'] as num?)?.toDouble() ?? 0, contrast: (j['contrast'] as num?)?.toDouble() ?? 1, saturation: (j['saturation'] as num?)?.toDouble() ?? 1, rotation: (j['rotation'] as num?)?.toDouble() ?? 0, keyframes: (j['keyframes'] as Map?)?.map((k,v)=>MapEntry(k.toString(), Map<String,double>.from((v as Map).map((a,b)=>MapEntry(a.toString(), (b as num).toDouble()))))) ?? {},
   );
 }
 
@@ -317,6 +320,8 @@ class EditorState extends ChangeNotifier {
   void setTransform({double? x,double? y,double? width,double? height,double? opacity}){final c=selectedClip;if(c==null)return;checkpoint();if(x!=null)c.x=x.clamp(0,1);if(y!=null)c.y=y.clamp(0,1);if(width!=null)c.width=width.clamp(.05,1);if(height!=null)c.height=height.clamp(.05,1);if(opacity!=null)c.opacity=opacity.clamp(0,1);notifyListeners();}
   void setTransitionIn(String v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionIn=v;notifyListeners();}
   void setTransitionOut(String v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionOut=v;notifyListeners();}
+  void setTransitionInDuration(double v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionInDuration=v.clamp(.05,2);notifyListeners();}
+  void setTransitionOutDuration(double v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionOutDuration=v.clamp(.05,2);notifyListeners();}
   void setColorGrade({double? brightness,double? contrast,double? saturation}){final c=selectedClip;if(c==null)return;checkpoint();if(brightness!=null)c.brightness=brightness.clamp(-1,1);if(contrast!=null)c.contrast=contrast.clamp(.2,2);if(saturation!=null)c.saturation=saturation.clamp(0,2);notifyListeners();}
   void setRotation(double v){final c=selectedClip;if(c==null)return;checkpoint();c.rotation=v;notifyListeners();}
   void setBlendMode(BlendMode v){final c=selectedClip;if(c==null)return;checkpoint();c.blendMode=v;notifyListeners();}
