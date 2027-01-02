@@ -265,13 +265,9 @@ class _CreatorHubState extends State<CreatorHub> {
           const SizedBox(height: 26),
           _hero(mobile),
           const SizedBox(height: 26),
-          const Text('Create something great',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          const Text('Choose a studio and start creating.',
-              style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12.5)),
-          const SizedBox(height: 12),
-          _studioGrid(mobile),
+          _creationChoices(mobile),
+          const SizedBox(height: 30),
+          _recentHeader(),
           const SizedBox(height: 30),
           _recentHeader(),
           const SizedBox(height: 10),
@@ -330,8 +326,11 @@ Widget _hero(bool mobile) {
           style: TextStyle(fontSize: mobile ? 27 : 34, height: 1.08,
             fontWeight: FontWeight.w900, letterSpacing: -.7)),
         const SizedBox(height: 8),
-        const Text('Your ideas, edits, designs and audio — all in one creative workspace.',
-          style: TextStyle(color: CreatorOSDesign.muted, fontSize: 14, height: 1.45)),
+        const Text('What do you want to create today?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        const Text('Start with a simple goal. CreatorOS will guide you to the right tools.',
+          style: TextStyle(color: CreatorOSDesign.muted, fontSize: 13, height: 1.45)),
         const SizedBox(height: 18),
         Wrap(spacing: 10, runSpacing: 10, children: [
           FilledButton.icon(onPressed: _openCreate, icon: const Icon(Icons.add, size: 19), label: const Text('New project')),
@@ -339,6 +338,75 @@ Widget _hero(bool mobile) {
             icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Open projects')),
         ]),
       ]),
+    );
+  }
+
+  Widget _creationChoices(bool mobile) {
+    final choices = [
+      ('Video', 'Create & edit videos', 'Trim, captions, music, effects and enhancement', Icons.movie_creation_outlined, 1),
+      ('Audio', 'Create & improve audio', 'Record, clean voice, mix music and export', Icons.graphic_eq, 2),
+      ('Design', 'Make graphics & visuals', 'Posters, thumbnails, flyers and social content', Icons.design_services_outlined, 3),
+      ('3D', 'Create in 3D', 'Build objects, scenes and 3D creative work', Icons.view_in_ar_outlined, 4),
+      ('AI', 'Create with AI', 'Generate, enhance and automate creative tasks', Icons.auto_awesome_outlined, 5),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('What do you want to create?',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        const Text('You do not need to know editing. Just choose what you want to make.',
+          style: TextStyle(color: CreatorOSDesign.muted, fontSize: 12.5)),
+        const SizedBox(height: 14),
+        GridView.builder(
+          itemCount: choices.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: mobile ? 2 : 5,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: mobile ? .92 : .78,
+          ),
+          itemBuilder: (_, i) {
+            final x = choices[i];
+            return InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _setNav(x.$5),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: CreatorOSDesign.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: CreatorOSDesign.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 48, height: 48,
+                      decoration: BoxDecoration(
+                        color: CreatorOSDesign.violet.withOpacity(.14),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(x.$4, color: CreatorOSDesign.violet, size: 25),
+                    ),
+                    const Spacer(),
+                    Text(x.$1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 5),
+                    Text(x.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 5),
+                    Text(x.$3, maxLines: 3, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: CreatorOSDesign.muted, fontSize: 10.5, height: 1.3)),
+                    const SizedBox(height: 8),
+                    const Align(alignment: Alignment.bottomRight, child: Icon(Icons.arrow_forward_rounded, size: 19)),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 
