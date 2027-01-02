@@ -28,9 +28,11 @@ class AudioTrackV49 {
   factory AudioTrackV49.fromJson(Map<String,dynamic> x)=>AudioTrackV49(id:x['id'],name:x['name'],volume:(x['volume']??1).toDouble(),pan:(x['pan']??0).toDouble(),muted:x['muted']??false,solo:x['solo']??false,locked:x['locked']??false,clips:((x['clips']??[]) as List).map((e)=>AudioClipV49.fromJson(Map<String,dynamic>.from(e))).toList())..volumeKeyframes=((x['volumeKeyframes']??[]) as List).map((e)=>Map<String,dynamic>.from(e)).toList()..panKeyframes=((x['panKeyframes']??[]) as List).map((e)=>Map<String,dynamic>.from(e)).toList();
 }
 
-class AudioStudioV57 extends StatefulWidget { const AudioStudioV57({super.key}); @override State<AudioStudioV57> createState()=>_AudioStudioV57State(); }
+class AudioStudioV57 extends StatefulWidget { final String? creationPreset; const AudioStudioV57({super.key, this.creationPreset}); @override State<AudioStudioV57> createState()=>_AudioStudioV57State(); }
 class _AudioStudioV57State extends State<AudioStudioV57> {
-  final collabApi=CollaborationApiV57(); final api=AudioApiV52(); final recorder=AudioRecorder(); final player=AudioPlayer(); final tracks=<AudioTrackV49>[]; Timer? meterTimer; Timer? ticker; bool recording=false,processing=false,playing=false; bool analyzing=false; String status='Ready'; String projectName='Untitled Audio Project'; String exportFormat='WAV'; String? currentJobId; int selectedTrack=0; int selectedClip=-1; double playhead=0,zoom=1,meterLevel=0,masterGain=1,masterLimiter=.15,targetLufs=-14; final Map<String,double> busGain={'Voice':1,'Music':1,'SFX':1,'Master':1}; final Map<String,double> busPan={'Voice':0,'Music':0,'SFX':0,'Master':0}; final Map<String,bool> busMute={'Voice':false,'Music':false,'SFX':false,'Master':false}; double? lastPeakDb,lastRmsDb,lastLufs,lastLra,lastTruePeak; final Map<String,List<double>> waveforms={}; bool monitorHold=false; double targetTruePeak=-1.0; bool masteringEnabled=true; String loudnessProfile='YouTube'; String preflightStatus='Not checked';
+  final collabApi=CollaborationApiV57(); final api=AudioApiV52();
+  String? creationPreset;
+  bool _presetApplied=false; final recorder=AudioRecorder(); final player=AudioPlayer(); final tracks=<AudioTrackV49>[]; Timer? meterTimer; Timer? ticker; bool recording=false,processing=false,playing=false; bool analyzing=false; String status='Ready'; String projectName='Untitled Audio Project'; String exportFormat='WAV'; String? currentJobId; int selectedTrack=0; int selectedClip=-1; double playhead=0,zoom=1,meterLevel=0,masterGain=1,masterLimiter=.15,targetLufs=-14; final Map<String,double> busGain={'Voice':1,'Music':1,'SFX':1,'Master':1}; final Map<String,double> busPan={'Voice':0,'Music':0,'SFX':0,'Master':0}; final Map<String,bool> busMute={'Voice':false,'Music':false,'SFX':false,'Master':false}; double? lastPeakDb,lastRmsDb,lastLufs,lastLra,lastTruePeak; final Map<String,List<double>> waveforms={}; bool monitorHold=false; double targetTruePeak=-1.0; bool masteringEnabled=true; String loudnessProfile='YouTube'; String preflightStatus='Not checked';
   String sessionName='Untitled Audio Session';
   String sessionId='SESSION-${DateTime.now().millisecondsSinceEpoch}';
   String role='Owner';
@@ -41,6 +43,33 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
   final snapshots=<Map<String,dynamic>>[];
   final commentController=TextEditingController();
   final collaboratorController=TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    creationPreset = widget.creationPreset;
+    if (creationPreset != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showCreationPreset();
+      });
+    }
+  }
+
+  void _showCreationPreset() {
+    if (_presetApplied) return;
+    _presetApplied = true;
+    final p = creationPreset!;
+    final preset = switch (p) {
+      'Clean a recording' => 'Clean Voice',
+      'Podcast' => 'Podcast',
+      'Music / Mix' => 'Music',
+      _ => null,
+    };
+    if (preset != null && active != null) {
+      applyEffectPreset(preset);
+    }
+    if (mounted) setState(() {});
+  }
 
   // Professional non-destructive history. Audio edits are stored as project snapshots.
   final List<Map<String,dynamic>> _undoHistory=<Map<String,dynamic>>[];
