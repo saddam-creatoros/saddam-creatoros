@@ -456,6 +456,7 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
             const input=local.get(c.assetId);if(!input)continue;
             const sourceIndex=assetList.indexOf(c.assetId);if(sourceIndex<0)continue;
             const label='ac'+clipIndex++,speed=Math.max(.25,Math.min(4,Number(c.speed??1))),start=Math.max(0,Number(c.start??0)),tin=Math.max(0,Number(c.trimIn??0)),tout=Math.max(tin+.01,Number(c.trimOut??60));
+            const clipDuration=Math.max(.01,(tout-tin)/speed);
             let f='['+sourceIndex+':a]atrim=start='+tin.toFixed(4)+':end='+tout.toFixed(4)+',asetpts=PTS-STARTPTS';
             if(Math.abs(speed-1)>.001)f+=','+projectAtempo(speed).join(',');
             const gain=Math.max(0,Math.min(4,Number(c.volume??1)*trackGain*busGain));
@@ -483,8 +484,8 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
               const lim=Number(c.limiter??0);if(lim>.01)f+=',alimiter=limit='+Math.max(.1,1-lim*.5).toFixed(3)+':level_in=1';
               const rev=Number(c.reverb??0);if(rev>.01)f+=',aecho=0.8:0.88:'+Math.round(40+rev*180)+':'+Math.min(.6,rev).toFixed(3);
             }
-            if(Number(c.fadeIn??0)>.01)f+=',afade=t=in:st=0:d='+Math.min(10,Number(c.fadeIn)).toFixed(3);
-            if(Number(c.fadeOut??0)>.01){const clipDur=Math.max(.01,(tout-tin)/speed);f+=',afade=t=out:st='+Math.max(0,clipDur-Number(c.fadeOut)).toFixed(3)+':d='+Math.min(10,Number(c.fadeOut)).toFixed(3);}
+            if(Number(c.fadeIn??0)>.01)f+=',afade=t=in:st=0:d='+Math.min(10,clipDuration,Number(c.fadeIn)).toFixed(3);
+            if(Number(c.fadeOut??0)>.01){const fadeOut=Math.min(10,clipDuration,Number(c.fadeOut));f+=',afade=t=out:st='+Math.max(0,clipDuration-fadeOut).toFixed(3)+':d='+fadeOut.toFixed(3);}
             if(start>0){const d=Math.round(start*1000);f+=',adelay='+d+'|'+d;}
             f+='['+label+']';filters.push(f);labels.push(label);if(bus==='Voice')voiceLabels.push(label);else if(Number(t.ducking??0)>.001)duckTargets.push({label,amount:Math.max(0,Math.min(1,Number(t.ducking??0)))});
           }
@@ -509,12 +510,13 @@ app.post('/jobs/audio/mixdown',auth,requireDb,requireStorage,async(req,res)=>{
           filters.push('[mastergain]alimiter=limit='+limit.toFixed(3)+':level_in=1:level_out=1[masterlimited]');
           filters.push('[masterlimited]loudnorm=I='+Number(body.targetLufs??-14).toFixed(2)+':TP='+Number(body.targetTruePeak??-1).toFixed(2)+':LRA=11[aoutfinal]');
         }else filters.push('[mastergain]anull[aoutfinal]');
+        filters.push('[aoutfinal]aformat=sample_rates=48000:channel_layouts=stereo[aoutready]');
         const output=temps[0].dir+'/mixdown.'+format.toLowerCase(),args=['-y'];
         for(const [,tmp] of local)args.push('-i',tmp);
-        args.push('-filter_complex',filters.join(';'),'-map','[aoutfinal]');
+        args.push('-filter_complex',filters.join(';'),'-map','[aoutready]');
         if(format==='WAV')args.push('-c:a','pcm_s16le','-ar','48000',output);
         else if(format==='MP3')args.push('-c:a','libmp3lame','-b:a','320k',output);
-        else args.push('-c:a','aac','-b:a','256k','-movflags','+faststart',output);
+        else args.push('-f','mp4','-c:a','aac','-b:a','256k','-movflags','+faststart',output);
         await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[20,job.id]);
         await runFfmpeg(args,job.id,D);
         const mime=format==='WAV'?'audio/wav':format==='MP3'?'audio/mpeg':'audio/mp4',ext=format.toLowerCase(),key='users/'+req.user.sub+'/outputs/'+job.id+'/mixdown.'+ext;
