@@ -16,11 +16,7 @@ class _CreatorHubState extends State<CreatorHub> {
   int nav = 0;
   final List<CreatorOSDeviceFile> deviceFiles = [];
 
-  final recent = const [
-    ('YouTube Video Edit', 'Video', 'Today · 03:24', Icons.movie_creation_outlined),
-    ('Podcast Audio', 'Audio', 'Yesterday · 07:18', Icons.graphic_eq),
-    ('Forex Thumbnail', 'Design', '2 days ago', Icons.image_outlined),
-  ];
+
 
   @override
   Widget build(BuildContext context) {
@@ -267,9 +263,7 @@ class _CreatorHubState extends State<CreatorHub> {
           const SizedBox(height: 26),
           _creationChoices(mobile),
           const SizedBox(height: 30),
-          _recentHeader(),
-          const SizedBox(height: 10),
-          ...recent.map(_recentItem),
+          _workspaceNextStep(mobile),
         ],
       ),
     );
@@ -320,7 +314,7 @@ Widget _hero(bool mobile) {
               fontWeight: FontWeight.w900, color: CreatorOSDesign.violetBright)),
         ),
         const SizedBox(height: 13),
-        Text('Welcome back, Saddam.',
+        Text('Welcome back.',
           style: TextStyle(fontSize: mobile ? 27 : 34, height: 1.08,
             fontWeight: FontWeight.w900, letterSpacing: -.7)),
         const SizedBox(height: 8),
@@ -504,58 +498,45 @@ Widget _hero(bool mobile) {
     );
   }
 
-  Widget _recentHeader() {
-    return Row(
-      children: [
-        const Expanded(
-          child: Text('Recent Projects',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        ),
-        TextButton(
-          onPressed: () => setState(() => nav = 6),
-          child: const Text('See All →'),
-        ),
-      ],
-    );
-  }
-
-  Widget _recentItem(
-      (String, String, String, IconData) x) {
+  Widget _workspaceNextStep(bool mobile) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
+      width: double.infinity,
+      padding: EdgeInsets.all(mobile ? 18 : 22),
       decoration: BoxDecoration(
         color: CreatorOSDesign.surface,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: CreatorOSDesign.border),
       ),
       child: Row(
         children: [
           Container(
-            width: 58,
-            height: 52,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: CreatorOSDesign.surface3,
-              border: Border.all(color: CreatorOSDesign.border),
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(x.$4, color: CreatorOSDesign.violet, size: 27),
+            child: const Icon(Icons.auto_awesome_outlined,
+                color: CreatorOSDesign.violet),
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          const SizedBox(width: 13),
+          const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(x.$1,
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(x.$3,
-                    style: const TextStyle(
-                        fontSize: 11, color: CreatorOSDesign.muted)),
+                Text('Ready to make something?',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                SizedBox(height: 4),
+                Text('Choose a creation type above. Your real projects will appear here as you save them.',
+                    style: TextStyle(
+                        color: CreatorOSDesign.muted,
+                        fontSize: 11.5,
+                        height: 1.35)),
               ],
             ),
           ),
-          const Icon(Icons.more_vert, color: CreatorOSDesign.muted),
+          if (!mobile)
+            FilledButton(onPressed: _openCreate, child: Text('Create')),
         ],
       ),
     );
