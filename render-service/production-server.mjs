@@ -211,7 +211,7 @@ function buildProductionProjectArgs(job, output){
     const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`v\${vi++}\`;
     let f=\`[\${idx}:v]trim=start=\${st}:duration=\${du},setpts=PTS-STARTPTS\`;
     if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
-    f+=\`,scale=iw*\${Number(c.width||1).toFixed(5)}:ih*\${Number(c.height||1).toFixed(5)}:force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba\`;
+    const ks=keyframeExpr(c,'scale',Number(c.width||1),start,clipDur);f+=\`,scale=iw*(\${ks}):ih*(\${ks}):force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba\`;
     if(Number(c.brightness||0)!==0||Number(c.contrast||1)!==1||Number(c.saturation||1)!==1)f+=\`,eq=brightness=\${Number(c.brightness||0).toFixed(4)}:contrast=\${Number(c.contrast||1).toFixed(4)}:saturation=\${Number(c.saturation||1).toFixed(4)}\`;
     if(Number(c.rotation||0)!==0||c.keyframes?.rotation){const kr=keyframeExpr(c,'rotation',Number(c.rotation||0),start,clipDur,\`if(lt(t,\${start.toFixed(6)}),0,t-\${start.toFixed(6)})\`);f+=\`,rotate=(\${kr}*PI/180):fillcolor=black\`}
     if(Number(c.opacity||1)<.999)f+=\`,colorchannelmixer=aa=\${Number(c.opacity).toFixed(4)}\`;
