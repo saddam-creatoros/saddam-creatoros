@@ -53,8 +53,8 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Redo contract | PARTIAL | Local editor redo exists; global transaction contract is not implemented. |
 | Audio studio | PARTIAL | Advanced data model/UI exists, including buses, effects, automation and monitoring fields. |
 | Audio production engine | CONNECTED / PARTIAL | Audio Studio now has a production `/jobs/audio/clean` path with authenticated asset upload, FFmpeg denoise/filter/loudness processing, job polling and cleaned-clip reinsertion. Full production mixdown/mastering still uses the existing AudioApiV52 path and needs unification. |
-| Video render engine | BROKEN/INTEGRATION GAP | RenderApi points to legacy 8090 routes; current production-server.mjs does not expose /render, /jobs or /preflight. |
-| FFmpeg production integration | PARTIAL / SPLIT | The 8096 service now runs real video AI enhancement and audio-clean jobs. Full project rendering still uses the mature legacy RenderApi project compositor; migration requires an equivalent production project-render route and should not be replaced blindly. |
+| Video render engine | CONNECTED / PARTIAL | 8096 now exposes authenticated `/jobs/video/render-project`; Video Studio routes eligible current-session exports through it while retaining the mature legacy compositor as a safe fallback for projects whose media bytes are not locally available. |
+| FFmpeg production integration | CONNECTED / PARTIAL | 8096 now runs real authenticated project rendering with FFmpeg filtergraphs for video/audio/overlay/text composition, progress, cancellation and R2 output. The legacy compositor remains available as a transition fallback. |
 | AI enhancement | CONNECTED / PARTIAL | Production API exposes authenticated FFmpeg-based AI enhancement jobs; Video Studio now uploads the selected clip, starts the production job, polls progress, downloads the result, and adds the enhanced clip back into the real timeline. Advanced model-based upscaling/stabilization remains a future engine upgrade. |
 | AI Creative Hub | MISSING | No production AI orchestration surface found in current 8096 server. |
 | Capture/recording | PARTIAL | Audio recording dependency and recorder exist; unified camera/screen/guest capture workflow is not connected to production. |
@@ -83,7 +83,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Global command palette | MISSING | Not verified in current shell. |
 | Crash recovery/autosave | PARTIAL | Some editor autosave/recovery concepts exist, but no unified durable history/recovery system verified. |
 | Missing-media relink | MISSING | Not verified. |
-| Export preflight | PARTIAL/BROKEN | Flutter render client has preflight call, but current 8096 production server lacks that route. |
+| Export preflight | PARTIAL | Production project render validates timeline/export settings and asset ownership at job submission; the legacy renderer still has the existing dedicated preflight endpoint. |
 | Error center/retry | PARTIAL | Individual API errors exist; unified job/error center is not verified. |
 
 ## Release blockers
@@ -109,9 +109,9 @@ No feature is considered complete until its UI, engine, persistence, preview and
 
 P0-A: Production processing unification
 
-> Current progress: video AI enhancement and production audio cleaning are connected; project render and full audio mixdown remain migration work.
+> Current progress: video AI enhancement, production audio cleaning, and authenticated project rendering are connected; full audio mixdown/mastering and broader project persistence remain migration work.
 P0-B: Global Undo/Redo + command system
-P0-C: Video render/compositor integration
+P0-C: Video render/compositor integration — production project route is now connected; remaining work is full feature parity verification and fallback retirement.
 P0-D: Audio engine integration
 P0-E: AI job framework and first real enhancement tools
 P0-F: Capture + transcription
