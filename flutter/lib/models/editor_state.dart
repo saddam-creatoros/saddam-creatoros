@@ -322,6 +322,42 @@ class EditorState extends ChangeNotifier {
   void setTransitionOut(String v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionOut=v;notifyListeners();}
   void setTransitionInDuration(double v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionInDuration=v.clamp(.05,2);notifyListeners();}
   void setTransitionOutDuration(double v){final c=selectedClip;if(c==null)return;checkpoint();c.transitionOutDuration=v.clamp(.05,2);notifyListeners();}
+  bool applyCrossDissolveToNext([double duration=.5]){
+    final f=_findWithTrack(selectedClipId);
+    if(f==null||f.$1.locked||f.$2.kind!=TrackKind.video)return false;
+    final track=f.$1,c=f.$2;
+    final videos=track.clips.where((x)=>x.kind==TrackKind.video).toList()..sort((a,b)=>a.start.compareTo(b.start));
+    final i=videos.indexWhere((x)=>x.id==c.id);
+    if(i<0||i>=videos.length-1)return false;
+    final next=videos[i+1];
+    final gap=(next.start-c.end).inMilliseconds.abs();
+    if(gap>60)return false;
+    final maxDuration=(c.timelineDuration<next.timelineDuration?c.timelineDuration:next.timelineDuration).inMicroseconds/2e6;
+    final d=duration.clamp(.05,maxDuration.clamp(.05,2.0));
+    checkpoint();
+    c.transitionOut='cross_dissolve';
+    c.transitionOutDuration=d;
+    next.transitionIn='cross_dissolve';
+    next.transitionInDuration=d;
+    notifyListeners();
+    return true;
+  }
+
+  void clearCrossDissolve(){
+    final c=selectedClip;
+    if(c==null)return;
+    final f=_findWithTrack(c.id);
+    checkpoint();
+    if(c.transitionOut=='cross_dissolve')c.transitionOut='none';
+    if(c.transitionIn=='cross_dissolve')c.transitionIn='none';
+    if(f!=null){
+      final videos=f.$1.clips.where((x)=>x.kind==TrackKind.video).toList()..sort((a,b)=>a.start.compareTo(b.start));
+      final i=videos.indexWhere((x)=>x.id==c.id);
+      if(i>0&&videos[i-1].transitionOut=='cross_dissolve')videos[i-1].transitionOut='none';
+      if(i<videos.length-1&&videos[i+1].transitionIn=='cross_dissolve')videos[i+1].transitionIn='none';
+    }
+    notifyListeners();
+  }
   void setColorGrade({double? brightness,double? contrast,double? saturation}){final c=selectedClip;if(c==null)return;checkpoint();if(brightness!=null)c.brightness=brightness.clamp(-1,1);if(contrast!=null)c.contrast=contrast.clamp(.2,2);if(saturation!=null)c.saturation=saturation.clamp(0,2);notifyListeners();}
   void setRotation(double v){final c=selectedClip;if(c==null)return;checkpoint();c.rotation=v;notifyListeners();}
   void setBlendMode(BlendMode v){final c=selectedClip;if(c==null)return;checkpoint();c.blendMode=v;notifyListeners();}
