@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import '../services/production_api_v63.dart';
@@ -248,19 +249,182 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     }catch(x){ if(mounted)setState(()=>status='AI enhancement failed: $x'); }
   }
 
+  Future<double> _resolveAudioDuration(String sourcePath) async {
+    AudioPlayer? probe;
+    try {
+      final url = sourcePath.startsWith('http')
+          ? sourcePath
+          : '${api.baseUrl.isEmpty ? Uri.base.origin : api.baseUrl}$sourcePath';
+      probe = AudioPlayer();
+      await probe.setUrl(url);
+      final d = probe.duration?.inMilliseconds;
+      if (d != null && d > 0) return d / 1000.0;
+    } catch (_) {
+      // Some browser/local sources do not expose duration metadata.
+    } finally {
+      await probe?.dispose();
+    }
+    return 60.0;
+  }
+
   Future<void> importAudio() async {
     final r = await FilePicker.pickFile(type: FileType.audio);
     if (r == null) return;
     final f=r; final bytes=await f.readAsBytes(); setState(()=>status='Uploading audio…');
     try{
       final remote = f.path != null ? await api.upload(f.path!) : await api.uploadBytes(bytes, f.name);
+      final duration=await _resolveAudioDuration(remote);
       final id=DateTime.now().microsecondsSinceEpoch.toString();
-      final c=EditorClip(id:id,name:f.name,kind:TrackKind.audio,sourceDuration:const Duration(minutes:10),sourcePath:remote);
-      e.addClip(c,'a1');
+      final c=EditorClip(id:id,name:f.name,kind:TrackKind.audio,sourceDuration:Duration(milliseconds:(duration*1000).round()),sourcePath:remote);
+      e.addClipAt(c,'a1',e.playhead);
       webFiles[id]=bytes;
-      setState(()=>status='Audio added');
+      setState(()=>{dirty=true,status='Audio added • ${duration.toStringAsFixed(1)}s'});
     }catch(x){setState(()=>status='Audio import failed: $x');}
   }
+
+  Future<void> _extractAudioFromSelectedVideo() async {
+    final selected=e.selectedClip;
+    final videos=e.tracks.where((t)=>t.kind==TrackKind.video).expand((t)=>t.clips).toList();
+    final video=selected?.kind==TrackKind.video ? selected : (videos.isEmpty?null:videos.first);
+    if(video==null){_snack('Select or import a video first');return;}
+    final bytes=webFiles[video.id];
+    if(bytes==null || bytes.isEmpty){_snack('Re-import this video before extracting its sound.');return;}
+    final prefs=await SharedPreferences.getInstance();
+    final token=prefs.getString('creatoros_token');
+    if(token==null || token.isEmpty){
+      await showDialog<void>(
+        context:context,
+        builder:(ctx)=>AlertDialog(
+          title:const Text('Sign in required'),
+          content:const Text('CreatorOS extracts the soundtrack with the production FFmpeg engine so the result becomes a real, editable audio file. Sign in to use Extract Audio.'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))],
+        ),
+      );
+      return;
+    }
+    final production=CreatorOSProductionApiV63(token:token);
+    try{
+      setState(()=>status='Preparing audio extraction…');
+      final uploaded=await production.uploadAsset(name:video.name,mimeType:'video/mp4',bytes:Uint8List.fromList(bytes));
+      final assetId=uploaded['id']?.toString() ?? uploaded['assetId']?.toString();
+      if(assetId==null)throw Exception('Production upload did not return an asset id.');
+      final job=await production.extractAudio(assetId);
+      final jobId=job['id']?.toString();
+      if(jobId==null)throw Exception('Audio extraction job was not created.');
+      setState(()=>status='Extracting audio • 0%');
+      Map<String,dynamic>? done;
+      for(var i=0;i<240;i++){
+        await Future<void>.delayed(const Duration(seconds:1));
+        final current=await production.job(jobId);
+        final state=current['status']?.toString()??'running';
+        final progress=(current['progress'] as num?)?.toDouble()??0;
+        if(mounted)setState(()=>status='Extracting audio • ${progress.toStringAsFixed(0)}%');
+        if(state=='completed'){done=current;break;}
+        if(state=='failed'||state=='cancelled')throw Exception('Audio extraction $state.');
+      }
+      if(done==null)throw Exception('Audio extraction timed out. The job may still be visible in processing history.');
+      final downloadUrl=done['downloadUrl']?.toString();
+      if(downloadUrl==null||downloadUrl.isEmpty)throw Exception('Extraction completed but no download URL was returned.');
+      final response=await http.get(Uri.parse(downloadUrl));
+      if(response.statusCode<200||response.statusCode>=300)throw Exception('Extracted audio download failed (${response.statusCode}).');
+      final audioBytes=response.bodyBytes;
+      setState(()=>status='Adding extracted audio to timeline…');
+      final sourcePath=await api.uploadBytes(audioBytes,'CreatorOS_Extracted_Audio.wav');
+      final audioId=DateTime.now().microsecondsSinceEpoch.toString();
+      final extracted=EditorClip(
+        id:audioId,
+        name:'Extracted • ${video.name}',
+        kind:TrackKind.audio,
+        sourceDuration:video.sourceDuration,
+        start:video.start,
+        trimIn:video.trimIn,
+        trimOut:video.trimOut,
+        speed:video.speed,
+        sourcePath:sourcePath,
+      );
+      e.addClipAt(extracted,'a1',video.start);
+      e.select(video.id,'v1');
+      e.setVolume(0);
+      e.select(audioId,'a1');
+      webFiles[audioId]=audioBytes;
+      setState(()=>{dirty=true,status='Audio extracted • original video sound removed • track ready to move'});
+    }catch(x){if(mounted)setState(()=>status='Audio extraction failed: $x');}
+  }
+
+  Future<void> _replaceSelectedVideoAudio() async {
+    final selected=e.selectedClip;
+    final videos=e.tracks.where((t)=>t.kind==TrackKind.video).expand((t)=>t.clips).toList();
+    final video=selected?.kind==TrackKind.video ? selected : (videos.isEmpty?null:videos.first);
+    if(video==null){_snack('Select or import a video first');return;}
+    final r=await FilePicker.pickFile(type:FileType.audio);
+    if(r==null)return;
+    final f=r; final bytes=await f.readAsBytes();
+    try{
+      setState(()=>status='Adding replacement audio…');
+      final remote=f.path!=null?await api.upload(f.path!):await api.uploadBytes(bytes,f.name);
+      final duration=await _resolveAudioDuration(remote);
+      e.select(video.id,'v1');
+      e.setVolume(0);
+      final audioId=DateTime.now().microsecondsSinceEpoch.toString();
+      final replacement=EditorClip(
+        id:audioId,
+        name:'Replacement • ${f.name}',
+        kind:TrackKind.audio,
+        sourceDuration:Duration(milliseconds:(duration*1000).round()),
+        start:video.start,
+        sourcePath:remote,
+      );
+      e.addClipAt(replacement,'a1',video.start);
+      webFiles[audioId]=bytes;
+      setState(()=>{dirty=true,status='Original sound muted • replacement audio placed at video start'});
+    }catch(x){if(mounted)setState(()=>status='Audio replacement failed: $x');}
+  }
+
+  Future<void> _removeOriginalVideoSound() async {
+    final selected=e.selectedClip;
+    final videos=e.tracks.where((t)=>t.kind==TrackKind.video).expand((t)=>t.clips).toList();
+    final video=selected?.kind==TrackKind.video ? selected : (videos.isEmpty?null:videos.first);
+    if(video==null){_snack('Select or import a video first');return;}
+    e.select(video.id,'v1');
+    e.setVolume(0);
+    setState(()=>{dirty=true,status='Original video sound removed • picture kept intact'});
+  }
+
+  Future<void> _showAudioWorkflow() async {
+    await showModalBottomSheet<void>(
+      context:context,
+      backgroundColor:const Color(0xff111114),
+      isScrollControlled:true,
+      builder:(ctx)=>SafeArea(child:Padding(
+        padding:const EdgeInsets.fromLTRB(18,18,18,24),
+        child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:720),
+          child:ListView(shrinkWrap:true,children:[
+            Row(children:[const Expanded(child:Text('Audio for your video',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900))),IconButton(tooltip:'Close',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))]),
+            const SizedBox(height:6),
+            const Text('Remove the original sound, extract it as an editable track, or replace it with audio you choose. Extracted audio starts aligned with the video so you can move it anywhere on the timeline.',style:TextStyle(color:Colors.white54)),
+            const SizedBox(height:16),
+            _audioAction(ctx,'Import audio / music','Add a music, voiceover or sound-effect file to the audio track.',Icons.library_music,importAudio),
+            _audioAction(ctx,'Extract audio from video','Turn the selected video soundtrack into a real editable audio file.',Icons.call_split,_extractAudioFromSelectedVideo),
+            _audioAction(ctx,'Replace video sound','Mute the selected video sound and place a chosen audio file at the same start.',Icons.swap_horiz,_replaceSelectedVideoAudio),
+            _audioAction(ctx,'Remove original sound','Keep the picture and silence the selected video clip.',Icons.volume_off,_removeOriginalVideoSound),
+          ]),
+        ),
+      )),
+    );
+  }
+
+  Widget _audioAction(BuildContext ctx,String title,String body,IconData icon,VoidCallback action)=>Container(
+    margin:const EdgeInsets.only(bottom:10),
+    decoration:BoxDecoration(color:const Color(0xff18181d),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white10)),
+    child:ListTile(
+      leading:CircleAvatar(backgroundColor:const Color(0x1fa78bfa),child:Icon(icon,color:const Color(0xffa78bfa))),
+      title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),
+      subtitle:Text(body,style:const TextStyle(color:Colors.white54,fontSize:12)),
+      trailing:const Icon(Icons.chevron_right_rounded),
+      onTap:(){Navigator.pop(ctx);action();},
+    ),
+  );
 
   Future<void> render() async {
     final local=ProjectValidator.validate(e,resolution:resolution,fps:int.parse(fps),quality:quality);
@@ -282,7 +446,8 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
           var assetId=productionAssetIds[clip.id];
           if(assetId==null){
             final bytes=webFiles[clip.id]!;
-            final mime=clip.kind==TrackKind.video?'video/mp4':'audio/mpeg';
+            final lowerName=clip.name.toLowerCase();
+            final mime=clip.kind==TrackKind.video?'video/mp4':(lowerName.endsWith('.wav')?'audio/wav':lowerName.endsWith('.m4a')?'audio/mp4':lowerName.endsWith('.aac')?'audio/aac':'audio/mpeg');
             final uploaded=await production.uploadAsset(name:clip.name,mimeType:mime,bytes:Uint8List.fromList(bytes));
             assetId=uploaded['id']?.toString() ?? uploaded['assetId']?.toString();
             if(assetId==null) throw Exception('Production asset upload did not return an asset id.');
@@ -549,7 +714,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     child:Column(children:[
       _tool(Icons.video_file,'Import',importVideo),
       _tool(Icons.lightbulb_outline,'Guide',_showBeginnerGuide),
-      _tool(Icons.audiotrack,'Audio',importAudio),
+      _tool(Icons.audiotrack,'Audio',_showAudioWorkflow),
       _tool(Icons.subtitles,'Captions',_showCaptionWorkflow),
       _tool(Icons.tune,'Tools',_showToolCenter),
       _tool(Icons.auto_fix_high,'AI Enhance',_runAiEnhancement),
@@ -561,7 +726,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
   );
   Widget _tool(IconData i,String s,VoidCallback f)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Tooltip(message:s,child:IconButton(onPressed:f,icon:Icon(i))));
   Widget _compactToolRail()=>Container(color:const Color(0xff111114),padding:const EdgeInsets.symmetric(horizontal:8),child:ListView(scrollDirection:Axis.horizontal,children:[
-    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',importAudio),_compactTool(Icons.subtitles,'Captions',_showCaptionWorkflow),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.auto_fix_high,'AI Enhance',_runAiEnhancement),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
+    _compactTool(Icons.video_file,'Import',importVideo),_compactTool(Icons.audiotrack,'Audio',_showAudioWorkflow),_compactTool(Icons.subtitles,'Captions',_showCaptionWorkflow),_compactTool(Icons.tune,'Tools',_showToolCenter),_compactTool(Icons.auto_fix_high,'AI Enhance',_runAiEnhancement),_compactTool(Icons.search_rounded,'Find',_showToolSearch),_compactTool(Icons.aspect_ratio,'Safe',()=>setState(()=>showSafe=!showSafe)),_compactTool(Icons.tune,'Inspector',_showMobileInspector),
   ]));
   Widget _compactTool(IconData icon,String label,VoidCallback action)=>Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:5),child:OutlinedButton.icon(onPressed:action,icon:Icon(icon,size:17),label:Text(label)));
   Future<void> _showMobileInspector() async {
@@ -639,6 +804,9 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
     final actions = <({String name, String group, String description, IconData icon, VoidCallback run})>[
       (name:'Import video',group:'Media',description:'Add a video clip to the timeline',icon:Icons.video_file,run:importVideo),
       (name:'Import audio',group:'Media',description:'Add an audio clip to the timeline',icon:Icons.audiotrack,run:importAudio),
+      (name:'Extract audio',group:'Audio',description:'Take the soundtrack out of the selected video and make it an editable audio track',icon:Icons.call_split,run:_extractAudioFromSelectedVideo),
+      (name:'Replace video sound',group:'Audio',description:'Mute the selected video sound and place your chosen audio at the same start',icon:Icons.swap_horiz,run:_replaceSelectedVideoAudio),
+      (name:'Remove original sound',group:'Audio',description:'Keep the picture and silence the selected video clip',icon:Icons.volume_off,run:_removeOriginalVideoSound),
       (name:'Text & Captions',group:'Text',description:'Add readable text with a duration and style',icon:Icons.subtitles,run:_showCaptionWorkflow),
       (name:'Split at playhead',group:'Edit',description:'Cut the selected clip at the playhead',icon:Icons.content_cut,run:()=>e.splitSelected()),
       (name:'Duplicate selected',group:'Edit',description:'Duplicate the selected timeline clip',icon:Icons.copy_outlined,run:()=>e.duplicateSelected()),
@@ -683,7 +851,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
           _toolGroup('EDIT',Icons.content_cut,[_sheetAction(ctx,'Split at playhead',Icons.content_cut,()=>e.splitSelected()),_sheetAction(ctx,'Duplicate selected',Icons.copy_outlined,()=>e.duplicateSelected()),_sheetAction(ctx,'Delete selected',Icons.delete_outline,()=>e.deleteSelected()),_sheetAction(ctx,'Undo',Icons.undo,()=>e.undo()),_sheetAction(ctx,'Redo',Icons.redo,()=>e.redo())]),
           _toolGroup('TRIM & MOVE',Icons.open_with,[_sheetAction(ctx,'Trim 0.1s from left',Icons.first_page,()=>e.trimSelectedLeft(const Duration(milliseconds:100))),_sheetAction(ctx,'Trim 0.1s from right',Icons.last_page,()=>e.trimSelectedRight(const Duration(milliseconds:100))),_sheetAction(ctx,'Move left 0.1s',Icons.keyboard_arrow_left,()=>e.nudgeSelected(const Duration(milliseconds:-100))),_sheetAction(ctx,'Move right 0.1s',Icons.keyboard_arrow_right,()=>e.nudgeSelected(const Duration(milliseconds:100)))]),
           _toolGroup('MOTION & LOOK',Icons.auto_awesome_motion,[_sheetAction(ctx,'Keyframe position',Icons.my_location,()=>e.toggleKeyframe('x')),_sheetAction(ctx,'Keyframe scale',Icons.zoom_in,()=>e.toggleKeyframe('scale')),_sheetAction(ctx,'Keyframe opacity',Icons.opacity,()=>e.toggleKeyframe('opacity')),_sheetAction(ctx,'Keyframe rotation',Icons.rotate_right,()=>e.toggleKeyframe('rotation')),_sheetAction(ctx,'Mute / unmute',Icons.volume_off,()=>e.toggleMute())]),
-          _toolGroup('WORKFLOW',Icons.tune,[_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,()=>e.toggleRipple()),_sheetAction(ctx,'Text & Captions',Icons.subtitles,_showCaptionWorkflow)]),
+          _toolGroup('AUDIO & WORKFLOW',Icons.audiotrack,[_sheetAction(ctx,'Audio workflow',Icons.audiotrack,_showAudioWorkflow),_sheetAction(ctx,'Extract audio',Icons.call_split,_extractAudioFromSelectedVideo),_sheetAction(ctx,'Remove original sound',Icons.volume_off,_removeOriginalVideoSound),_sheetAction(ctx,'Toggle snapping',Icons.grid_3x3,()=>e.toggleSnapping()),_sheetAction(ctx,'Toggle ripple editing',Icons.swap_horiz,()=>e.toggleRipple()),_sheetAction(ctx,'Text & Captions',Icons.subtitles,_showCaptionWorkflow)]),
           _toolGroup('DELIVERY',Icons.ios_share,[_sheetAction(ctx,'Export / render',Icons.file_upload_outlined,render),_sheetAction(ctx,'Recover autosave',Icons.restore,restoreAutosave),_sheetAction(ctx,'Save project',Icons.save_outlined,saveProject)]),
           const SizedBox(height:8),
           const Text('AI masking, tracking, multicam, transcription, proxy generation and production enhancement remain backend-engine requirements and are not presented as fake completed tools.',style:TextStyle(color:Colors.white38,fontSize:11)),
