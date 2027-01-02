@@ -130,7 +130,8 @@ class EditorState extends ChangeNotifier {
   void setTrackLocked(String id,bool v){tracks.firstWhere((t)=>t.id==id).locked=v;notifyListeners();}
   void setTrackVisible(String id,bool v){tracks.firstWhere((t)=>t.id==id).visible=v;notifyListeners();}
 
-  void addClip(EditorClip c,String trackId){final t=tracks.firstWhere((t)=>t.id==trackId);if(t.locked)return;checkpoint();c.start=_nextStart(t);t.clips.add(c);select(c.id,t.id);}
+  void addClip(EditorClip c,String trackId){final t=tracks.firstWhere((t)=>t.id==trackId);addClipAt(c,trackId,_nextStart(t));}
+  void addClipAt(EditorClip c,String trackId,Duration start){final t=tracks.firstWhere((t)=>t.id==trackId);if(t.locked)return;checkpoint();c.start=start<Duration.zero?Duration.zero:start;t.clips.add(c);_resolve(t,c.id);select(c.id,t.id);}
   Duration _nextStart(EditorTrack t)=>t.clips.isEmpty?Duration.zero:t.clips.map((c)=>c.end).reduce((a,b)=>a>b?a:b);
 
   Duration snapStart(EditorTrack t,Duration requested,Duration duration,String movingId){if(!snapping)return requested<Duration.zero?Duration.zero:requested;var best=requested;var bestAbs=const Duration(milliseconds:121);void test(Duration c){final d=(c-requested).abs();if(d<bestAbs){best=c;bestAbs=d;}}test(playhead);for(final c in t.clips){if(c.id==movingId)continue;test(c.start);test(c.end);test(c.end-duration);}return best<Duration.zero?Duration.zero:best;}
