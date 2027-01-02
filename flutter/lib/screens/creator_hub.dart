@@ -25,14 +25,14 @@ class _CreatorHubState extends State<CreatorHub> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final mobile = c.maxWidth < 760;
+        final mobile = c.maxWidth < 760;\n        final compactDesktop = c.maxWidth < 1120;
         return Scaffold(
           backgroundColor: CreatorOSDesign.bg,
           body: SafeArea(
             child: mobile
                 ? _mobileBody()
                 : Row(children: [
-                    _desktopSidebar(),
+                    _desktopSidebar(compact: compactDesktop),
                     Expanded(child: _content()),
                   ]),
           ),
@@ -125,64 +125,54 @@ class _CreatorHubState extends State<CreatorHub> {
       color: CreatorOSDesign.surface,
       child: Column(
         children: [
-          _brand(padding: const EdgeInsets.fromLTRB(20, 20, 20, 24)),
-          _navTile(Icons.home_rounded, 'Home', 0),
-          _navTile(Icons.video_library_outlined, 'Video Studio', 1),
-          _navTile(Icons.graphic_eq, 'Audio Studio', 2),
-          _navTile(Icons.design_services_outlined, 'Design Studio', 3),
-          _navTile(Icons.view_in_ar_outlined, '3D Studio', 4),
-          _navTile(Icons.auto_awesome, 'AI Tools', 5),
+          _brand(compact: compact),
+          _navTile(Icons.home_rounded, 'Home', 0, compact: compact),
+          _navTile(Icons.video_library_outlined, 'Video Studio', 1, compact: compact),
+          _navTile(Icons.graphic_eq, 'Audio Studio', 2, compact: compact),
+          _navTile(Icons.design_services_outlined, 'Design Studio', 3, compact: compact),
+          _navTile(Icons.view_in_ar_outlined, '3D Studio', 4, compact: compact),
+          _navTile(Icons.auto_awesome_outlined, 'AI Tools', 5, compact: compact),
           const SizedBox(height: 10),
           const Divider(),
-          _navTile(Icons.folder_outlined, 'Projects', 6),
-          _navTile(Icons.grid_view_outlined, 'Templates', 7),
-          _navTile(Icons.photo_library_outlined, 'Assets', 8),
+          _navTile(Icons.folder_outlined, 'Projects', 6, compact: compact),
+          _navTile(Icons.grid_view_outlined, 'Templates', 7, compact: compact),
+          _navTile(Icons.photo_library_outlined, 'Assets', 8, compact: compact),
           const Spacer(),
-          _navTile(Icons.person_outline_rounded, 'Profile', 12),
+          _navTile(Icons.person_outline_rounded, 'Profile', 12, compact: compact),
           const SizedBox(height: 12),
         ],
       ),
     );
   }
 
-  Widget _brand({required EdgeInsets padding}) {
-    return Padding(
-      padding: padding,
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [CreatorOSDesign.violet, Color(0xff7b35ff)],
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Center(
-              child: Text('C',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('CreatorOS',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-              Text('Create. Enhance. Share.',
-                  style: TextStyle(fontSize: 10, color: CreatorOSDesign.muted)),
-            ],
-          ),
-        ],
+  Widget _brand({required bool compact}) {
+    final mark = Container(
+      width: 40, height: 40,
+      decoration: BoxDecoration(
+        color: CreatorOSDesign.violet,
+        borderRadius: BorderRadius.circular(12),
       ),
+      child: const Center(child: Text('C',
+        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(compact ? 14 : 20, 20, compact ? 14 : 20, 24),
+      child: compact ? mark : Row(children: [
+        mark,
+        const SizedBox(width: 10),
+        const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('CreatorOS', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          Text('Create. Enhance. Share.',
+            style: TextStyle(fontSize: 10, color: CreatorOSDesign.muted)),
+        ]),
+      ]),
     );
   }
 
-  Widget _navTile(IconData icon, String label, int index) {
+  Widget _navTile(IconData icon, String label, int index, {required bool compact}) {
     final active = nav == index;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 10, vertical: 2),
       child: ListTile(
         dense: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -190,7 +180,7 @@ class _CreatorHubState extends State<CreatorHub> {
         selectedTileColor: CreatorOSDesign.violet.withOpacity(.14),
         leading: Icon(icon,
             color: active ? CreatorOSDesign.violet : CreatorOSDesign.muted),
-        title: Text(label,
+        title: compact ? null : Text(label,
             style: TextStyle(
               fontWeight: active ? FontWeight.w800 : FontWeight.w500,
               color: Colors.white,
@@ -287,6 +277,43 @@ class _CreatorHubState extends State<CreatorHub> {
     );
   }
 
+Widget _hero(bool mobile) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(mobile ? 20 : 28),
+      decoration: BoxDecoration(
+        color: CreatorOSDesign.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: CreatorOSDesign.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: CreatorOSDesign.violet.withOpacity(.10),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Text('CREATOR WORKSPACE',
+            style: TextStyle(fontSize: 10, letterSpacing: 1.2,
+              fontWeight: FontWeight.w900, color: CreatorOSDesign.violetBright)),
+        ),
+        const SizedBox(height: 13),
+        Text('Welcome back, Saddam.',
+          style: TextStyle(fontSize: mobile ? 27 : 34, height: 1.08,
+            fontWeight: FontWeight.w900, letterSpacing: -.7)),
+        const SizedBox(height: 8),
+        const Text('Your ideas, edits, designs and audio — all in one creative workspace.',
+          style: TextStyle(color: CreatorOSDesign.muted, fontSize: 14, height: 1.45)),
+        const SizedBox(height: 18),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          FilledButton.icon(onPressed: _openCreate, icon: const Icon(Icons.add, size: 19), label: const Text('New project')),
+          OutlinedButton.icon(onPressed: () => setState(() => nav = 6),
+            icon: const Icon(Icons.folder_open_outlined, size: 18), label: const Text('Open projects')),
+        ]),
+      ]),
+    );
+  }
+
   Widget _studioGrid(bool mobile) {
     final cards = [
       ('Video Studio', 'Edit, enhance, add effects\nand more', Icons.movie_creation_outlined,
@@ -318,20 +345,9 @@ class _CreatorHubState extends State<CreatorHub> {
       child: Container(
         padding: EdgeInsets.all(mobile ? 15 : 20),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: x.$4,
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withOpacity(.10)),
-          boxShadow: [
-            BoxShadow(
-              color: x.$4.first.withOpacity(.20),
-              blurRadius: 22,
-              offset: const Offset(0, 8),
-            )
-          ],
+          color: CreatorOSDesign.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: CreatorOSDesign.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
