@@ -264,7 +264,7 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
 
   Future<void> render() async {
     final local=ProjectValidator.validate(e,resolution:resolution,fps:int.parse(fps),quality:quality);
-    if(!local.isValid){setState(()=>status='Export blocked: \${local.errors.first}');return;}
+    if(!local.isValid){setState(()=>status='Export blocked: ${local.errors.first}');return;}
     setState(()=>status='Checking project…');
     try{
       final projectJson=e.saveProjectJson(resolution: resolution, fps: int.parse(fps), quality: quality, format: format, projectName: projectName, exportName: exportName);
@@ -301,14 +301,14 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
             final j=await production.job(id);
             final p=((j['progress'] as num?)?.toDouble() ?? 0)/100;
             final state=j['status']?.toString()??'running';
-            if(mounted)setState(()=>{status='Production render • \${(p*100).toStringAsFixed(0)}%',renderProgress:p});
+            if(mounted)setState(()=>{status='Production render • ${(p*100).toStringAsFixed(0)}%',renderProgress:p});
             if(state=='completed'){
               output=j['downloadUrl']?.toString();
               renderStartedAt=null;t.cancel();activeRenderId=null;productionRender=false;renderProgress=1;
               if(mounted)setState(()=>status='Production render complete • Ready to download');
             }else if(state=='failed'||state=='cancelled'){
               t.cancel();activeRenderId=null;productionRender=false;renderStartedAt=null;
-              if(mounted)setState(()=>status='Production render \$state');
+              if(mounted)setState(()=>status='Production render $state');
             }
           }catch(x){}
         });
@@ -321,20 +321,20 @@ class _VideoStudioV32State extends State<VideoStudioV32> {
         setState(()=>status='Some media is not available for cloud render • Using existing render');
       }
       final check=await api.preflight(projectJson);
-      if(check['ok']!=true){final errors=(check['errors'] as List? ?? const []).join(' • ');setState(()=>status='Export blocked: \$errors');return;}
-      setState(()=>status='Submitting \$resolution • \${fps}fps • \$quality…');
+      if(check['ok']!=true){final errors=(check['errors'] as List? ?? const []).join(' • ');setState(()=>status='Export blocked: $errors');return;}
+      setState(()=>status='Submitting $resolution • ${fps}fps • $quality…');
       final id=await api.render(projectJson);
       renderStartedAt=DateTime.now();
       activeRenderId=id; productionRender=false; renderProgress=0; poll?.cancel();
       poll=Timer.periodic(const Duration(seconds:1),(t)async{
         try{final j=await api.job(id);
           final p=(j['progress'] as num?)?.toDouble() ?? 0;
-          if(mounted)setState(()=>{status='\${j['status']} • \${(p*100).toStringAsFixed(0)}%',renderProgress:p});
-          if(j['status']=='done'){output='\${api.baseUrl}\${j['output']}'; renderStartedAt=null;t.cancel();activeRenderId=null;renderProgress=1;if(mounted)setState(()=>status='Render complete • Ready to download');}
-          if(j['status']=='error' || j['status']=='cancelled'){t.cancel();activeRenderId=null;renderStartedAt=null;if(mounted)setState(()=>status='Render \${j['status']}');}
+          if(mounted)setState(()=>{status='${j['status']} • ${(p*100).toStringAsFixed(0)}%',renderProgress:p});
+          if(j['status']=='done'){output='${api.baseUrl}${j['output']}'; renderStartedAt=null;t.cancel();activeRenderId=null;renderProgress=1;if(mounted)setState(()=>status='Render complete • Ready to download');}
+          if(j['status']=='error' || j['status']=='cancelled'){t.cancel();activeRenderId=null;renderStartedAt=null;if(mounted)setState(()=>status='Render ${j['status']}');}
         }catch(x){}
       });
-    }catch(x){setState(()=>status='Render failed: \$x');}
+    }catch(x){setState(()=>status='Render failed: $x');}
   }
 
   Future<void> cancelRender() async {
