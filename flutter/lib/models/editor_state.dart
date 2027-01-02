@@ -137,6 +137,14 @@ class EditorState extends ChangeNotifier {
   Duration snapStart(EditorTrack t,Duration requested,Duration duration,String movingId){if(!snapping)return requested<Duration.zero?Duration.zero:requested;var best=requested;var bestAbs=const Duration(milliseconds:121);void test(Duration c){final d=(c-requested).abs();if(d<bestAbs){best=c;bestAbs=d;}}test(playhead);for(final c in t.clips){if(c.id==movingId)continue;test(c.start);test(c.end);test(c.end-duration);}return best<Duration.zero?Duration.zero:best;}
 
   EditorClip? _linkedClip(EditorClip c)=>c.linkedClipId==null?null:_find(c.linkedClipId);
+  EditorClip? findLinkCandidate(EditorClip c){
+    final opposite=c.kind==TrackKind.video?TrackKind.audio:TrackKind.video;
+    final candidates=tracks.where((t)=>t.kind==opposite).expand((t)=>t.clips).where((x)=>x.id!=c.id).toList();
+    if(candidates.isEmpty)return null;
+    candidates.sort((a,b)=>(a.start-c.start).abs().compareTo((b.start-c.start).abs()));
+    final best=candidates.first;
+    return (best.start-c.start).abs()<=const Duration(milliseconds:500)?best:null;
+  }
   void linkClips(String firstId,String secondId){
     final a=_find(firstId),b=_find(secondId);
     if(a==null||b==null||a.id==b.id)return;
