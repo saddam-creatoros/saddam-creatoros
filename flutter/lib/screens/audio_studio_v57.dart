@@ -33,6 +33,7 @@ class AudioStudioV57 extends StatefulWidget { final String? creationPreset; cons
 class _AudioStudioV57State extends State<AudioStudioV57> {
   final collabApi=CollaborationApiV57(); final api=AudioApiV52(); final production=CreatorOSProductionApiV63();
   String? creationPreset;
+  final Map<String,String> productionAudioAssetIds=<String,String>{};
   bool _presetApplied=false; final recorder=AudioRecorder(); final player=AudioPlayer(); final tracks=<AudioTrackV49>[]; Timer? meterTimer; Timer? ticker; bool recording=false,processing=false,playing=false; bool analyzing=false; String status='Ready'; String projectName='Untitled Audio Project'; String exportFormat='WAV'; String? currentJobId; int selectedTrack=0; int selectedClip=-1; double playhead=0,zoom=1,meterLevel=0,masterGain=1,masterLimiter=.15,targetLufs=-14; final Map<String,double> busGain={'Voice':1,'Music':1,'SFX':1,'Master':1}; final Map<String,double> busPan={'Voice':0,'Music':0,'SFX':0,'Master':0}; final Map<String,bool> busMute={'Voice':false,'Music':false,'SFX':false,'Master':false}; double? lastPeakDb,lastRmsDb,lastLufs,lastLra,lastTruePeak; final Map<String,List<double>> waveforms={}; bool monitorHold=false; double targetTruePeak=-1.0; bool masteringEnabled=true; String loudnessProfile='YouTube'; String preflightStatus='Not checked';
   String sessionName='Untitled Audio Session';
   String sessionId='SESSION-${DateTime.now().millisecondsSinceEpoch}';
@@ -264,7 +265,57 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
   void applyLoudnessProfile(String name){final p=loudnessProfiles[name]!;setState((){loudnessProfile=name;targetLufs=p['lufs']!;targetTruePeak=p['tp']!;});}
   Future<void> runPreflight() async {final c=active;if(c==null){setState(()=>preflightStatus='Select a clip first');return;} setState(()=>preflightStatus='Checking…'); try{final r=await api.preflight(c.sourcePath,targetLufs:targetLufs,targetTruePeak:targetTruePeak); final ok=r['pass']==true; setState(()=>preflightStatus=ok?'PASS • ${r['message']}':'CHECK • ${r['message']}');}catch(e){setState(()=>preflightStatus='Failed: $e');}}
   Future<void> analyzeSelected() async { final c=active; if(c==null){setState(()=>status='Select a clip first');return;} setState(()=>analyzing=true); try{final a=await api.analyze(c.sourcePath); lastPeakDb=(a['peakDb'] as num?)?.toDouble(); lastRmsDb=(a['rmsDb'] as num?)?.toDouble(); lastLufs=(a['integratedLufs'] as num?)?.toDouble(); lastLra=(a['lra'] as num?)?.toDouble(); lastTruePeak=(a['truePeakDb'] as num?)?.toDouble(); setState(()=>status='Analysis complete • LUFS ${lastLufs?.toStringAsFixed(1) ?? 'n/a'} • Peak ${lastTruePeak?.toStringAsFixed(1) ?? 'n/a'} dBTP');}catch(e){setState(()=>status='Analysis failed: $e');}finally{if(mounted)setState(()=>analyzing=false);}}
-  Future<void> mixdown() async {if(tracks.every((t)=>t.clips.isEmpty||t.muted)){setState(()=>status='Add an audible clip first');return;}setState(()=>processing=true);try{final j=await api.mixdown(format:exportFormat,masterGain:masterGain,masterLimiter:masterLimiter,targetLufs:targetLufs,targetTruePeak:targetTruePeak,masteringEnabled:masteringEnabled,busGain:busGain,busPan:busPan,busMute:busMute,tracks:tracks.map((t)=>{'id':t.id,'name':t.name,'volume':t.volume,'pan':t.pan,'muted':t.muted,'solo':t.solo,'bus':t.bus,'ducking':t.ducking,'clips':t.clips.map((c)=>c.toJson()).toList()}).toList());currentJobId=j['id'];String state='queued';while(state=='queued'||state=='processing'){await Future.delayed(const Duration(milliseconds:700));final s=await api.job(currentJobId!);state=s['status'];setState(()=>status='Mixdown: $state${s['queuePosition']>0?' • queue ${s['queuePosition']}':''}');if(state=='error'||state=='cancelled')throw Exception(s['error']??state);}final s=await api.job(currentJobId!);final url=s['downloadUrl'];final resp=await http.get(Uri.parse(api.resolve(url)));if(resp.statusCode>=300)throw Exception('Download failed');final file=await FilePicker.saveFile(dialogTitle:'Save mixdown',fileName:'${projectName.replaceAll(' ','_')}.$exportFormat'.toLowerCase(),bytes:resp.bodyBytes);setState(()=>status=file==null?'Save cancelled':'Mixdown saved');}catch(e){setState(()=>status='Mixdown failed: $e');}finally{if(mounted)setState(()=>processing=false);}}
+  Future<void> mixdown() async {
+    if(tracks.every((t)=>t.clips.isEmpty||t.muted)){setState(()=>status='Add an audible clip first');return;}
+    setState(()=>processing=true);
+    try{
+      final prefs=await SharedPreferences.getInstance();
+      final token=prefs.getString('creatoros_token');
+      final media=tracks.expand((t)=>t.clips).where((c)=>c.bytes!=null&&c.bytes!.isNotEmpty).toList();
+      final canUseProduction=token!=null&&token.isNotEmpty&&media.length==tracks.expand((t)=>t.clips).length;
+      if(canUseProduction){
+        final prod=CreatorOSProductionApiV63(token:token);
+        for(final c in media){
+          if(productionAudioAssetIds.containsKey(c.id))continue;
+          final lower=c.name.toLowerCase();
+          final mime=lower.endsWith('.mp3')?'audio/mpeg':lower.endsWith('.m4a')?'audio/mp4':lower.endsWith('.aac')?'audio/aac':lower.endsWith('.flac')?'audio/flac':lower.endsWith('.ogg')?'audio/ogg':'audio/wav';
+          setState(()=>status='Uploading ${c.name} for production mix…');
+          final uploaded=await prod.uploadAsset(name:c.name,mimeType:mime,bytes:Uint8List.fromList(c.bytes!));
+          productionAudioAssetIds[c.id]=String(uploaded['id']??uploaded['assetId']);
+        }
+        final payloadTracks=tracks.map((t)=>({
+          'id':t.id,'name':t.name,'volume':t.volume,'pan':t.pan,'muted':t.muted,'solo':t.solo,'bus':t.bus,'ducking':t.ducking,
+          'clips':t.clips.map((c)=>({...c.toJson(),'assetId':productionAudioAssetIds[c.id]})).toList()
+        })).toList();
+        final j=await prod.mixdownAudio({
+          'format':exportFormat,'masterGain':masterGain,'masterLimiter':masterLimiter,'targetLufs':targetLufs,'targetTruePeak':targetTruePeak,
+          'masteringEnabled':masteringEnabled,'busGain':busGain,'busPan':busPan,'busMute':busMute,'tracks':payloadTracks
+        });
+        currentJobId=String(j['id']);
+        String state=String(j['status']??'queued');
+        while(state=='queued'||state=='running'||state=='processing'){
+          await Future.delayed(const Duration(milliseconds:700));
+          final p=await prod.job(currentJobId!);state=String(p['status']??'unknown');
+          setState(()=>status='Production mixdown: ${state}${(p['progress'] is num)?' • ${(p['progress'] as num).round()}%':''}');
+          if(state=='failed'||state=='cancelled')throw Exception(p['output']?['error']??state);
+        }
+        final done=await prod.job(currentJobId!);
+        final url=done['downloadUrl'];if(url==null)throw Exception('Production output URL missing');
+        final resp=await http.get(Uri.parse(String(url)));
+        if(resp.statusCode>=300)throw Exception('Production download failed (${resp.statusCode})');
+        final file=await FilePicker.saveFile(dialogTitle:'Save mixdown',fileName='${projectName.replaceAll(' ','_')}.$exportFormat'.toLowerCase(),bytes:resp.bodyBytes);
+        setState(()=>status=file==null?'Save cancelled':'Production mixdown saved');
+      }else{
+        setState(()=>status=token==null?'Using local render • sign in to use Production Mixdown':'Using local render • project contains media that must be re-imported for cloud mixdown');
+        final j=await api.mixdown(format:exportFormat,masterGain:masterGain,masterLimiter:masterLimiter,targetLufs:targetLufs,targetTruePeak:targetTruePeak,masteringEnabled:masteringEnabled,busGain:busGain,busPan:busPan,busMute:busMute,tracks:tracks.map((t)=>{'id':t.id,'name':t.name,'volume':t.volume,'pan':t.pan,'muted':t.muted,'solo':t.solo,'bus':t.bus,'ducking':t.ducking,'clips':t.clips.map((c)=>c.toJson()).toList()}).toList());
+        currentJobId=j['id'];String state='queued';
+        while(state=='queued'||state=='processing'){await Future.delayed(const Duration(milliseconds:700));final p=await api.job(currentJobId!);state=p['status'];setState(()=>status='Mixdown: ${state}${p['queuePosition']>0?' • queue ${p['queuePosition']}':''}');if(state=='error'||state=='cancelled')throw Exception(p['error']??state);}
+        final done=await api.job(currentJobId!);final url=done['downloadUrl'];final resp=await http.get(Uri.parse(api.resolve(url)));if(resp.statusCode>=300)throw Exception('Download failed');
+        final file=await FilePicker.saveFile(dialogTitle:'Save mixdown',fileName='${projectName.replaceAll(' ','_')}.$exportFormat'.toLowerCase(),bytes:resp.bodyBytes);setState(()=>status=file==null?'Save cancelled':'Mixdown saved');
+      }
+    }catch(e){setState(()=>status='Mixdown failed: ${e}');}finally{if(mounted)setState(()=>processing=false);}
+  }
+
   Future<void> cancel() async {if(currentJobId!=null)await api.cancel(currentJobId!);setState(()=>status='Render cancelled');}
   void split(){final c=active;if(c==null)return;_primeHistory();final local=(playhead-c.start).clamp(0,c.duration);if(local<.05||local>c.duration-.05)return;final cut=c.trimIn+local*c.speed;final right=AudioClipV49(id:DateTime.now().microsecondsSinceEpoch.toString(),name:'${c.name} — split',sourcePath:c.sourcePath,start:playhead,trimIn:cut,trimOut:c.trimOut,volume:c.volume,speed:c.speed,muted:c.muted,fadeOut:c.fadeOut,pan:c.pan,eqGain:c.eqGain,compressor:c.compressor,reverb:c.reverb,limiter:c.limiter,gate:c.gate)..volumeKeyframes=c.volumeKeyframes.map((k)=>Map<String,dynamic>.from(k)).toList();c.trimOut=cut;track!.clips.insert(selectedClip+1,right);_captureHistory();setState(()=>status='Split at ${_fmt(playhead)}');}
   void deleteClip(){if(active==null)return;final n=active!.name;_primeHistory();track!.clips.removeAt(selectedClip);selectedClip=track!.clips.isEmpty?-1:math.min(selectedClip,track!.clips.length-1);_captureHistory();setState(()=>status='Deleted $n');}
