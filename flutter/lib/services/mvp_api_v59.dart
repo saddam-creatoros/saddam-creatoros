@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../config_creatoros.dart';
 import 'package:http/http.dart' as http;
 
 class MvpApiV59 {
@@ -7,7 +8,7 @@ class MvpApiV59 {
   String? token;
 
   MvpApiV59({String? baseUrl, this.token})
-      : baseUrl = baseUrl ?? (kIsWeb ? Uri.base.origin : 'http://localhost:8096');
+      : baseUrl = baseUrl ?? (kIsWeb ? Uri.base.origin : CreatorOSConfig.productionApi);
 
   Map<String,String> get _headers => {
         'Content-Type':'application/json',
