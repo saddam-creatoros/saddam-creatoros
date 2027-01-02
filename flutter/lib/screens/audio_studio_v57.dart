@@ -219,26 +219,24 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
     final width=MediaQuery.sizeOf(context).width;
     final compact=width<1180;
     final mobile=width<760;
-    return Shortcuts(
-      shortcuts: <LogicalKeySet, Intent>{
-        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyZ): const _AudioUndoIntent(),
-        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.shift, LogicalKeyboardKey.keyZ): const _AudioRedoIntent(),
-        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyZ): const _AudioUndoIntent(),
-        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.shift, LogicalKeyboardKey.keyZ): const _AudioRedoIntent(),
-        LogicalKeySet(LogicalKeyboardKey.space): const _AudioPlayIntent(),
-        LogicalKeySet(LogicalKeyboardKey.keyS): const _AudioSplitIntent(),
-        LogicalKeySet(LogicalKeyboardKey.delete): const _AudioDeleteIntent(),
-        LogicalKeySet(LogicalKeyboardKey.backspace): const _AudioDeleteIntent(),
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final key = event.logicalKey;
+        final pressed = HardwareKeyboard.instance;
+        if (pressed.isControlPressed || pressed.isMetaPressed) {
+          if (key == LogicalKeyboardKey.keyZ) {
+            if (pressed.isShiftPressed) { redoEdit(); } else { undoEdit(); }
+            return KeyEventResult.handled;
+          }
+        }
+        if (key == LogicalKeyboardKey.space) { togglePlayback(); return KeyEventResult.handled; }
+        if (key == LogicalKeyboardKey.keyS) { split(); return KeyEventResult.handled; }
+        if (key == LogicalKeyboardKey.delete || key == LogicalKeyboardKey.backspace) { deleteClip(); return KeyEventResult.handled; }
+        return KeyEventResult.ignored;
       },
-      child: Actions(
-        actions: <Type, Action<Intent>>{
-          _AudioUndoIntent: CallbackAction<_AudioUndoIntent>(onInvoke: (_) { undoEdit(); return null; }),
-          _AudioRedoIntent: CallbackAction<_AudioRedoIntent>(onInvoke: (_) { redoEdit(); return null; }),
-          _AudioPlayIntent: CallbackAction<_AudioPlayIntent>(onInvoke: (_) { togglePlayback(); return null; }),
-          _AudioSplitIntent: CallbackAction<_AudioSplitIntent>(onInvoke: (_) { split(); return null; }),
-          _AudioDeleteIntent: CallbackAction<_AudioDeleteIntent>(onInvoke: (_) { deleteClip(); return null; }),
-        },
-        child: Focus(autofocus: true, child: Scaffold(
+      child: Scaffold(
       backgroundColor:CreatorOSDesign.bg,
       appBar:AppBar(
         backgroundColor:CreatorOSDesign.surface,
@@ -278,7 +276,9 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
     )),
       ),
     );
-  }
+
+    );
+
 
   Widget _mobileInspector()=>Container(
     constraints:const BoxConstraints(maxHeight:280),
