@@ -208,14 +208,13 @@ function buildProductionProjectArgs(job, output){
   let current='base0',vi=0;
   for(const c of videos){
     const idx=ii++;inputs.push('-i',c.sourcePath);
-    const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`v\${vi++}\`;
+    const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`v\${vi++}\`;const clipDur=du/Math.max(.25,speed);
     let f=\`[\${idx}:v]trim=start=\${st}:duration=\${du},setpts=PTS-STARTPTS\`;
     if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
     const ks=keyframeExpr(c,'scale',Number(c.width||1),start,clipDur);f+=\`,scale=iw*(\${ks}):ih*(\${ks}):force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba\`;
     if(Number(c.brightness||0)!==0||Number(c.contrast||1)!==1||Number(c.saturation||1)!==1)f+=\`,eq=brightness=\${Number(c.brightness||0).toFixed(4)}:contrast=\${Number(c.contrast||1).toFixed(4)}:saturation=\${Number(c.saturation||1).toFixed(4)}\`;
     if(Number(c.rotation||0)!==0||c.keyframes?.rotation){const kr=keyframeExpr(c,'rotation',Number(c.rotation||0),start,clipDur,\`if(lt(t,\${start.toFixed(6)}),0,t-\${start.toFixed(6)})\`);f+=\`,rotate=(\${kr}*PI/180):fillcolor=black\`}
     if(Number(c.opacity||1)<.999)f+=\`,colorchannelmixer=aa=\${Number(c.opacity).toFixed(4)}\`;
-    const clipDur=du/Math.max(.25,speed);
     if(c.transitionIn==='fade')f+=\`,fade=t=in:st=0:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
     if(c.transitionOut==='fade')f+=\`,fade=t=out:st=\${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
     f+=\`[\${label}]\`;vf.push(f);
