@@ -55,7 +55,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Audio production engine | BROKEN/INTEGRATION GAP | AudioApiV52 points to legacy 8091 service; current production-server.mjs does not expose those audio routes. |
 | Video render engine | BROKEN/INTEGRATION GAP | RenderApi points to legacy 8090 routes; current production-server.mjs does not expose /render, /jobs or /preflight. |
 | FFmpeg production integration | BROKEN/INTEGRATION GAP | FFmpeg is installed in deployment image, but current 8096 production server does not expose the render pipeline. |
-| AI enhancement | MISSING/INTEGRATION GAP | Home exposes enhancement concepts, but current production API has no AI job/enhancement routes. |
+| AI enhancement | CONNECTED / PARTIAL | Production API exposes authenticated FFmpeg-based AI enhancement jobs; Video Studio now uploads the selected clip, starts the production job, polls progress, downloads the result, and adds the enhanced clip back into the real timeline. Advanced model-based upscaling/stabilization remains a future engine upgrade. |
 | AI Creative Hub | MISSING | No production AI orchestration surface found in current 8096 server. |
 | Capture/recording | PARTIAL | Audio recording dependency and recorder exist; unified camera/screen/guest capture workflow is not connected to production. |
 | Design canvas | PARTIAL | Strong local canvas model: objects, transforms, gradients, masks/clipping flags, vector points, components, templates and history. |
@@ -66,7 +66,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Asset library | PARTIAL | Upload/list/download foundation exists; global collections, deduplication, where-used, smart search and rights metadata are incomplete. |
 | Templates | PARTIAL | UI/template foundations exist; large production-ready template/content library is not evidenced. |
 | Publishing | MISSING/PARTIAL | Export concepts exist, but direct publishing/connectors, scheduling, platform validation and analytics are not connected in current production API. |
-| Captions/transcription | PARTIAL/MISSING | UI/data references exist in older studio scope, but no current production transcription service was verified. |
+| Captions/transcription | PARTIAL/MISSING | Manual Text & Captions is connected to the timeline; automatic speech transcription is still not connected to the production API. |
 | Semantic media search | MISSING | No current production implementation verified. |
 | Multicam | MISSING | No current production implementation verified. |
 | Proxy/optimized media | MISSING | No current production implementation verified. |
