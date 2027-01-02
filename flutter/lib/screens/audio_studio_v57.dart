@@ -47,6 +47,10 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
   @override
   void initState() {
     super.initState();
+    _addTrack();
+    _startRealtime();
+    _startPresence();
+    _startAutosave();
     creationPreset = widget.creationPreset;
     if (creationPreset != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -81,8 +85,6 @@ class _AudioStudioV57State extends State<AudioStudioV57> {
   static const int _maxHistory=100;
   final collaboratorRoleController=TextEditingController(text:'Editor');
   AudioTrackV49? get track=>tracks.isEmpty?null:tracks[math.min(selectedTrack,tracks.length-1)]; AudioClipV49? get active=>track==null||selectedClip<0||selectedClip>=track!.clips.length?null:track!.clips[selectedClip];
-  @override void initState(){super.initState(); _addTrack(); _startRealtime(); _startPresence(); _startAutosave();}
-
   Map<String,dynamic> _historySnapshot()=>jsonDecode(jsonEncode(_projectPayload())) as Map<String,dynamic>;
 
   void _primeHistory(){
