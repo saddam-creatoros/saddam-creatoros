@@ -21,6 +21,11 @@ class CreatorOSProductionApiV63 {
   Future<void> revokeShareLink(String token) async { await _delete('/share-links/$token'); }
   Future<Map<String,dynamic>> entitlement()=>_get('/billing/entitlement');
   Future<Map<String,dynamic>> checkout()=>_post('/billing/checkout-session',{});
+  Future<Map<String,dynamic>> enhanceVideo(String assetId,{bool lighting=false}) =>
+      _post('/jobs/ai/enhance', {'assetId':assetId,'enhancement':{'lighting':lighting}});
+  Future<Map<String,dynamic>> job(String id)=>_get('/jobs/$id');
+  Future<void> cancelJob(String id) async { await _delete('/jobs/$id'); }
+
   Future<Map<String,dynamic>> health()=>_get('/health');
   Future<Map<String,dynamic>> ready()=>_get('/ready');
 
