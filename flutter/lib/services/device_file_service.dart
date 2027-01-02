@@ -12,18 +12,19 @@ class CreatorOSDeviceFile {
   final String id;
   final String name;
   final String extension;
-  final Uint8List bytes;
   final CreatorOSFileType type;
+  final PlatformFile source;
 
   const CreatorOSDeviceFile({
     required this.id,
     required this.name,
     required this.extension,
-    required this.bytes,
     required this.type,
+    required this.source,
   });
 
-  int get sizeBytes => bytes.length;
+  int get sizeBytes => source.lengthSync() ?? 0;
+  Future<Uint8List> readBytes() => source.readAsBytes();
 }
 
 class DeviceFileService {
@@ -45,8 +46,7 @@ class DeviceFileService {
     if (result == null) return const [];
     final files = <CreatorOSDeviceFile>[];
     for (final file in result.files) {
-      final bytes = file.bytes ?? await file.readAsBytes();
-      files.add(CreatorOSDeviceFile(id: '${DateTime.now().microsecondsSinceEpoch}_${file.name}', name: file.name, extension: file.extension ?? '', bytes: bytes, type: classify(file.name)));
+      files.add(CreatorOSDeviceFile(id: DateTime.now().microsecondsSinceEpoch.toString() + '_' + file.name, name: file.name, extension: file.extension ?? '', type: classify(file.name), source: file));
     }
     return files;
   }
@@ -72,6 +72,8 @@ class DeviceFileService {
     final body = text == null || text.trim().isEmpty ? link : '${text.trim()}\n\n$link';
     return SharePlus.instance.share(ShareParams(title: title, text: body));
   }
+
+  static Future<String?> saveDeviceFile(CreatorOSDeviceFile file) async => saveBytes(bytes: await file.readBytes(), fileName: file.name);
 
   static Future<ShareResult> shareFile(
     CreatorOSDeviceFile file, {
