@@ -120,11 +120,11 @@ class _AuthGateV59State extends State<AuthGateV59> {
                   color: CreatorOSDesign.surface,
                   borderRadius: BorderRadius.circular(28),
                   border: Border.all(color: CreatorOSDesign.border),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
-                      color: CreatorOSDesign.violet.withOpacity(.12),
-                      blurRadius: 40,
-                      spreadRadius: 2,
+                      color: Color(0x33000000),
+                      blurRadius: 28,
+                      offset: Offset(0, 12),
                     ),
                   ],
                 ),
@@ -137,15 +137,19 @@ class _AuthGateV59State extends State<AuthGateV59> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [CreatorOSDesign.violet, Color(0xff7b35ff)],
-                            ),
+                            color: CreatorOSDesign.surface3,
+                            border: Border.all(color: CreatorOSDesign.border),
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: const Center(
-                            child: Text('C',
-                                style: TextStyle(
-                                    fontSize: 28, fontWeight: FontWeight.w900)),
+                            child: Text(
+                              'C',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w900,
+                                color: CreatorOSDesign.text,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
