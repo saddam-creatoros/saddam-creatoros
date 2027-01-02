@@ -162,6 +162,118 @@ async function finishJob(jobId, status, progress, output) {
   activeJobs.delete(jobId);
 }
 
+
+
+function projectUs(n){return Number(n||0)/1e6;}
+function projectSec(c){return Math.max(0,projectUs(c?.startUs));}
+function projectDur(c){return Math.max(.01,projectUs(c?.trimOutUs)-projectUs(c?.trimInUs));}
+function projectEsc(s){return String(s??'').replaceAll('\\','\\\\').replaceAll(':','\\:').replaceAll("'","\\'").replaceAll('[','\\[').replaceAll(']','\\]');}
+function projectAtempo(speed){let s=Number(speed||1),p=[];while(s>2){p.push('atempo=2');s/=2;}while(s<.5){p.push('atempo=0.5');s/=0.5;}if(Math.abs(s-1)>.001)p.push('atempo='+s.toFixed(6));return p;}
+function projectFlat(p,kind){return (p.tracks||[]).filter(t=>t.kind===kind).flatMap(t=>(t.clips||[]).map(c=>({...c,trackKind:kind}))).filter(c=>c.sourcePath);}
+function projectLength(p){let m=1;for(const t of p.tracks||[])for(const c of t.clips||[])m=Math.max(m,projectSec(c)+projectDur(c)/Math.max(.25,Number(c.speed||1)));return m+.25;}
+
+function buildProductionProjectArgs(job, output){
+  const p=job.project||{}, videos=projectFlat(p,'video'), audios=projectFlat(p,'audio'), overlays=projectFlat(p,'overlay');
+  const texts=(p.tracks||[]).filter(t=>t.kind==='text').flatMap(t=>t.clips||[]);
+  if(!videos.length) throw new Error('No uploaded video clips. Import a video first.');
+  const ex=p.export||{}, res=String(ex.resolution||'1080p');
+  const [W,H]=res==='4K'?[3840,2160]:res==='720p'?[1280,720]:[1920,1080];
+  const FPS=Math.max(1,Math.min(120,Number(ex.fps||30))), quality=String(ex.quality||'High');
+  const CRF=quality==='Ultra'?16:quality==='Standard'?24:20, D=projectLength(p);
+  const inputs=[],vf=[],af=[];let ii=0;
+  vf.push(\`color=c=black:s=\${W}x\${H}:d=\${D}:r=\${FPS}[base0]\`);
+  let current='base0',vi=0;
+  for(const c of videos){
+    const idx=ii++;inputs.push('-i',c.sourcePath);
+    const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`v\${vi++}\`;
+    let f=\`[\${idx}:v]trim=start=\${st}:duration=\${du},setpts=PTS-STARTPTS\`;
+    if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
+    f+=\`,scale=iw*\${Number(c.width||1).toFixed(5)}:ih*\${Number(c.height||1).toFixed(5)}:force_original_aspect_ratio=decrease,pad=iw:ih:(ow-iw)/2:(oh-ih)/2,format=rgba\`;
+    if(Number(c.brightness||0)!==0||Number(c.contrast||1)!==1||Number(c.saturation||1)!==1)f+=\`,eq=brightness=\${Number(c.brightness||0).toFixed(4)}:contrast=\${Number(c.contrast||1).toFixed(4)}:saturation=\${Number(c.saturation||1).toFixed(4)}\`;
+    if(Number(c.rotation||0)!==0)f+=\`,rotate=\${(Number(c.rotation)*Math.PI/180).toFixed(6)}:fillcolor=black\`;
+    if(Number(c.opacity||1)<.999)f+=\`,colorchannelmixer=aa=\${Number(c.opacity).toFixed(4)}\`;
+    const clipDur=du/Math.max(.25,speed);
+    if(c.transitionIn==='fade')f+=\`,fade=t=in:st=0:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
+    if(c.transitionOut==='fade')f+=\`,fade=t=out:st=\${Math.max(0,clipDur-Math.min(.35,Math.max(.05,clipDur/2))).toFixed(3)}:d=\${Math.min(.35,Math.max(.05,clipDur/2)).toFixed(3)}:alpha=1\`;
+    f+=\`[\${label}]\`;vf.push(f);
+    const out=\`comp\${vi}\`;vf.push(\`[\${current}][\${label}]overlay=x=(W-w)*\${Number(c.x||0).toFixed(5)}:y=(H-h)*\${Number(c.y||0).toFixed(5)}:enable='between(t,\${start},\${start+clipDur})':eof_action=pass[\${out}]\`);current=out;
+  }
+  for(const c of overlays){
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),start=projectSec(c),speed=Number(c.speed||1),label=\`ov\${idx}\`;
+    let f=\`[\${idx}:v]trim=start=\${st}:duration=\${du},setpts=PTS-STARTPTS\`;if(speed!==1)f+=\`,setpts=\${(1/speed).toFixed(6)}*PTS\`;
+    f+=\`,scale=iw*\${Number(c.width||.35).toFixed(5)}:ih*\${Number(c.height||.35).toFixed(5)}:force_original_aspect_ratio=decrease,format=rgba[\${label}]\`;vf.push(f);
+    const out=\`compov\${idx}\`;vf.push(\`[\${current}][\${label}]overlay=x=(W-w)*\${Number(c.x||.5).toFixed(5)}:y=(H-h)*\${Number(c.y||.5).toFixed(5)}:enable='between(t,\${start},\${start+du/Math.max(.25,speed)})':eof_action=pass[\${out}]\`);current=out;
+  }
+  let ti=0;for(const c of texts){const start=projectSec(c),end=start+projectDur(c)/Math.max(.25,Number(c.speed||1)),txt=projectEsc(c.text||c.name||'Text'),out=\`text\${ti++}\`;vf.push(\`[\${current}]drawtext=text='\${txt}':x=(w-text_w)/2:y=h-text_h-60:fontsize=\${Number(c.fontSize||48)}:fontcolor=white:borderw=2:bordercolor=black:enable='between(t,\${start},\${end})'[\${out}]\`);current=out;}
+  const audioLabels=[];
+  for(const c of audios){
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=\`aud\${idx}\`;
+    let f=\`[\${idx}:a]atrim=start=\${st}:duration=\${du},asetpts=PTS-STARTPTS\`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
+    if(delay)f+=\`,adelay=\${delay}|\${delay}\`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=\`,volume=\${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}\`;f+=\`[\${label}]\`;af.push(f);audioLabels.push(label);
+  }
+  for(const c of videos){
+    const idx=ii++;inputs.push('-i',c.sourcePath);const st=projectUs(c.trimInUs),du=projectDur(c),delay=Math.round(projectSec(c)*1000),label=\`va\${idx}\`;
+    let f=\`[\${idx}:a]atrim=start=\${st}:duration=\${du},asetpts=PTS-STARTPTS\`;f+=','+projectAtempo(Number(c.speed||1)).join(',');
+    if(delay)f+=\`,adelay=\${delay}|\${delay}\`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=\`,volume=\${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}\`;f+=\`[\${label}]\`;af.push(f);audioLabels.push(label);
+  }
+  let aout=null;if(audioLabels.length){af.push(audioLabels.map(x=>\`[\${x}]\`).join('')+\`amix=inputs=\${audioLabels.length}:duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]\`);aout='aout';}
+  const filter=[...vf,...af].join(';'),args=['-filter_complex',filter,'-map',\`[\${current}]\`];
+  if(aout)args.push('-map',\`[\${aout}]\`);else args.push('-an');
+  args.push('-t',D.toFixed(3),'-r',String(FPS),'-c:v','libx264','-preset',quality==='Ultra'?'medium':'veryfast','-crf',String(CRF),'-pix_fmt','yuv420p');
+  if(aout)args.push('-c:a','aac','-b:a','192k');args.push('-movflags','+faststart','-map_metadata','-1','-threads','0',output);
+  job.duration=D;return args;
+}
+
+function validateProductionProject(p){
+  const errors=[],ids=new Set(),ex=p?.export||{},tracks=p?.tracks||[];
+  if(!['720p','1080p','4K'].includes(String(ex.resolution||'1080p')))errors.push('Unsupported resolution');
+  if(![24,30,60].includes(Number(ex.fps||30)))errors.push('FPS must be 24, 30 or 60');
+  if(!['Standard','High','Ultra'].includes(String(ex.quality||'High')))errors.push('Unsupported quality');
+  let videos=0,clips=0;
+  for(const t of tracks)for(const c of (t.clips||[])){clips++;if(ids.has(c.id))errors.push(\`Duplicate clip id: \${c.id}\`);ids.add(c.id);const src=Number(c.sourceDurationUs||0),tin=Number(c.trimInUs||0),tout=Number(c.trimOutUs||0),speed=Number(c.speed||1);if(src<=0||tin<0||tout<=tin||tout>src)errors.push(\`\${c.name||c.id}: invalid trim range\`);if(speed<.25||speed>4)errors.push(\`\${c.name||c.id}: invalid speed\`);if(c.kind==='video')videos++;}
+  if(videos===0)errors.push('No video clips');if(clips>300)errors.push('Project has too many clips');return {ok:errors.length===0,errors};
+}
+
+
+app.post('/jobs/video/render-project',auth,requireDb,requireStorage,async(req,res)=>{
+  try{
+    const project=req.body?.project||{}, mappings=Array.isArray(req.body?.assets)?req.body.assets:[];
+    const check=validateProductionProject(project);if(!check.ok)return res.status(422).json(check);
+    const map=new Map(mappings.map(x=>[String(x.clipId),String(x.assetId)]));
+    const media=(project.tracks||[]).flatMap(t=>(t.clips||[]).filter(c=>['video','audio','overlay'].includes(c.kind)));
+    if(media.some(c=>!map.has(String(c.id))))return res.status(400).json({error:'PROJECT_ASSET_MAPPING_REQUIRED',missing:media.filter(c=>!map.has(String(c.id))).map(c=>c.id)});
+    const ids=[...new Set(media.map(c=>map.get(String(c.id))))];
+    const rows=(await pool.query('select * from assets where owner_id=$1 and status=$2 and id=any($3::uuid[])',[req.user.sub,'ready',ids])).rows;
+    if(rows.length!==ids.length)return res.status(404).json({error:'PROJECT_ASSET_NOT_READY'});
+    const job=await createJob(req.user.sub,'video_render_project',{project,assets:mappings});
+    res.status(202).json({id:job.id,status:job.status,progress:0});
+    (async()=>{
+      let dir;
+      try{
+        await pool.query('update processing_jobs set status=$1,progress=$2,updated_at=now() where id=$3',['running',2,job.id]);
+        dir=await fs.mkdtemp('/tmp/creatoros-project-');
+        const byId=new Map(rows.map(a=>[String(a.id),a]));
+        const sourceByClip=new Map();
+        for(const m of mappings){
+          const asset=byId.get(String(m.assetId));if(!asset)throw new Error('PROJECT_ASSET_NOT_READY');
+          const downloaded=await downloadAssetToTemp(asset);
+          sourceByClip.set(String(m.clipId),downloaded.input);
+        }
+        const normalized=JSON.parse(JSON.stringify(project));
+        for(const t of normalized.tracks||[])for(const c of t.clips||[])if(sourceByClip.has(String(c.id)))c.sourcePath=sourceByClip.get(String(c.id));
+        const output=dir+'/render.mp4';const args=buildProductionProjectArgs({project:normalized},output);
+        await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[10,job.id]);
+        await runFfmpeg(args,job.id,projectLength(normalized));
+        await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[92,job.id]);
+        const key='users/'+req.user.sub+'/outputs/'+job.id+'/project.mp4';
+        await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:await fs.readFile(output),ContentType:'video/mp4'}));
+        await finishJob(job.id,'completed',100,{key,mimeType:'video/mp4',name:'CreatorOS-Project-'+job.id+'.mp4'});
+      }catch(e){console.error('project render job',job.id,e);await finishJob(job.id,'failed',0,{error:e.message});}
+      finally{if(dir)await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});}
+    })();
+  }catch(e){console.error('project render submit',e);res.status(500).json({error:'PROJECT_RENDER_JOB_FAILED'});}
+});
+
 app.post('/jobs/video/render',auth,requireDb,requireStorage,async(req,res)=>{
   try {
     const {assetId, enhancement={}}=req.body||{};
