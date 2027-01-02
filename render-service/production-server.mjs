@@ -197,6 +197,31 @@ app.post('/jobs/video/render',auth,requireDb,requireStorage,async(req,res)=>{
   } catch(e){ console.error(e); res.status(500).json({error:'VIDEO_JOB_FAILED'}); }
 });
 
+app.post('/jobs/audio/clean',auth,requireDb,requireStorage,async(req,res)=>{
+  try {
+    const {assetId}=req.body||{};
+    const asset=(await pool.query('select * from assets where id=$1 and owner_id=$2 and status=$3',[assetId,req.user.sub,'ready'])).rows[0];
+    if(!asset)return res.status(404).json({error:'ASSET_NOT_READY'});
+    if(!String(asset.mime_type||'').startsWith('audio/')) return res.status(400).json({error:'AUDIO_ASSET_REQUIRED'});
+    const job=await createJob(req.user.sub,'audio_clean',{assetId});
+    res.status(202).json({id:job.id,status:job.status,progress:0});
+    (async()=>{
+      let tmp;
+      try {
+        await pool.query('update processing_jobs set status=$1,progress=$2,updated_at=now() where id=$3',['running',5,job.id]);
+        tmp=await downloadAssetToTemp(asset);
+        const output=tmp.dir+'/cleaned.wav';
+        await pool.query('update processing_jobs set progress=$1,updated_at=now() where id=$2',[20,job.id]);
+        await runFfmpeg(['-i',tmp.input,'-af','highpass=f=70,lowpass=f=16000,afftdn=nr=12:nf=-35,loudnorm=I=-14:TP=-1.0:LRA=11','-c:a','pcm_s16le',output],job.id);
+        const key='users/'+req.user.sub+'/outputs/'+job.id+'/cleaned.wav';
+        await s3.send(new PutObjectCommand({Bucket:process.env.S3_BUCKET,Key:key,Body:await fs.readFile(output),ContentType:'audio/wav'}));
+        await finishJob(job.id,'completed',100,{key,mimeType:'audio/wav',name:'CreatorOS-Cleaned-'+job.id+'.wav'});
+      } catch(e) { console.error('audio clean job',job.id,e); await finishJob(job.id,'failed',0,{error:e.message}); }
+      finally { if(tmp) await fs.rm(tmp.dir,{recursive:true,force:true}).catch(()=>{}); }
+    })();
+  } catch(e){ console.error(e); res.status(500).json({error:'AUDIO_JOB_FAILED'}); }
+});
+
 app.post('/jobs/ai/enhance',auth,requireDb,requireStorage,async(req,res)=>{
   req.body={assetId:req.body?.assetId,enhancement:{...(req.body?.enhancement||{}),ai:true}};
   const asset=(await pool.query('select * from assets where id=$1 and owner_id=$2 and status=$3',[req.body.assetId,req.user.sub,'ready'])).rows[0];
