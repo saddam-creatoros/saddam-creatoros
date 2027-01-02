@@ -25,6 +25,14 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 - Runtime FFmpeg QA was added in render-service/video-audio-extraction-runtime.test.mjs and successfully exercised locally with FFmpeg 7.1.5: extracted WAV is PCM s16le, stereo, 48 kHz and preserves the 2-second source duration within QA tolerance.
 - Research confirms this is the expected creator-editor pattern: CapCut and Premiere expose separate/extract audio workflows, while separate tracks allow audio to be moved, trimmed, muted and reused independently.
 
+### Ripple editing hardening — 2027-01-02
+- Ripple deletion is now timeline-wide rather than limited to the selected track: deleting a section moves later clips on every unlocked track by the exact removed duration.
+- Linked video/audio are removed together and remain synchronized with the same ripple operation, so music, SFX, captions and overlays do not get stranded behind the edit.
+- Ripple movement respects locked tracks and uses the existing 100-step snapshot history, so the operation remains undoable/redoable.
+- The beginner UI now explains Ripple as: “deleting a section moves later clips together across the timeline”, instead of requiring the user to know the editing term.
+- Added deterministic source parity coverage in render-service/video-ripple-parity.test.mjs.
+- Flutter/device compilation is still pending in the current environment, so this is not yet labeled device-verified.
+
 ### Implemented in this pass
 - Video: professional Tool Center grouped by Edit, Trim & Move, Motion & Look, Workflow and Delivery.
 - Video: duplicate selected clip, nudge selected clip, 100 ms trim-left/trim-right commands.
@@ -59,7 +67,7 @@ This pass audited the current Video Studio, Design Studio and shared editor stat
 | Project CRUD | IMPLEMENTED | Production API has owner-scoped project CRUD and optimistic version check. |
 | Private asset storage | IMPLEMENTED | Presign, completion verification and signed download routes exist. |
 | Billing foundation | IMPLEMENTED | Stripe checkout + webhook handling exists. |
-| Video timeline model | PARTIAL | EditorState has tracks, clips, trim, split, speed, volume, transitions, transforms, keyframes, snapping and ripple; production compositor now preserves position/scale/rotation/opacity motion keyframes and supports the verified normal/screen/multiply/overlay/lighten/darken blend modes; transition parity is intentionally limited to verified fade behavior. |
+| Video timeline model | PARTIAL | EditorState has tracks, clips, trim, split, speed, volume, transitions, transforms, keyframes, snapping and timeline-wide ripple deletion; linked video/audio move, trim, split, speed and delete together; production compositor now preserves position/scale/rotation/opacity motion keyframes and supports the verified normal/screen/multiply/overlay/lighten/darken blend modes; transition parity is intentionally limited to verified fade behavior. |
 | Video Undo/Redo | PARTIAL | Video EditorState has local 100-step snapshot history, but this is not yet global across all studios/project settings. |
 | Design Undo/Redo | PARTIAL | Design studio has local history, but not a shared cross-studio command/history system. |
 | Global transactional Undo/Redo | MISSING | No unified command bus/history service covering Video + Audio + Design + 3D + settings. |
