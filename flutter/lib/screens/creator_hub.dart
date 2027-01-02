@@ -53,19 +53,18 @@ class _CreatorHubState extends State<CreatorHub> {
 
   Widget _mobileNav() {
     return Container(
-      height: 76,
+      height: 80,
       decoration: BoxDecoration(
         color: const Color(0xff0c0d14),
         border: Border(top: BorderSide(color: CreatorOSDesign.border)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _bottomItem(Icons.home_rounded, 'Home', 0),
-          _bottomItem(Icons.folder_outlined, 'Projects', 6),
-          const SizedBox(width: 64),
-          _bottomItem(Icons.auto_awesome, 'AI Tools', 5),
-          _bottomItem(Icons.person_outline_rounded, 'Profile', 12),
+          Expanded(child: _bottomItem(Icons.home_rounded, 'Home', 0)),
+          Expanded(child: _bottomItem(Icons.folder_outlined, 'Projects', 6)),
+          const SizedBox(width: 72),
+          Expanded(child: _bottomItem(Icons.auto_awesome, 'AI Tools', 5)),
+          Expanded(child: _bottomItem(Icons.person_outline_rounded, 'Profile', 12)),
         ],
       ),
     );
@@ -75,21 +74,20 @@ class _CreatorHubState extends State<CreatorHub> {
     final active = nav == index;
     return InkWell(
       onTap: () => _setNav(index),
+      borderRadius: BorderRadius.circular(14),
       child: SizedBox(
-        width: 70,
+        height: 76,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon,
-                size: 24,
+            Icon(icon, size: 23,
                 color: active ? CreatorOSDesign.violet : CreatorOSDesign.muted),
             const SizedBox(height: 4),
-            Text(label,
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-                  color:
-                      active ? CreatorOSDesign.violet : CreatorOSDesign.muted,
+                  color: active ? CreatorOSDesign.violet : CreatorOSDesign.muted,
                 )),
           ],
         ),
@@ -132,6 +130,7 @@ class _CreatorHubState extends State<CreatorHub> {
           _navTile(Icons.video_library_outlined, 'Video Studio', 1),
           _navTile(Icons.graphic_eq, 'Audio Studio', 2),
           _navTile(Icons.design_services_outlined, 'Design Studio', 3),
+          _navTile(Icons.view_in_ar_outlined, '3D Studio', 4),
           _navTile(Icons.auto_awesome, 'AI Tools', 5),
           const SizedBox(height: 10),
           const Divider(),
@@ -219,6 +218,11 @@ class _CreatorHubState extends State<CreatorHub> {
     if (index == 3) {
       Navigator.push(
           context, MaterialPageRoute(builder: (_) => const DesignStudio()));
+      return;
+    }
+    if (index == 4) {
+      Navigator.push(
+          context, MaterialPageRoute(builder: (_) => const ThreeDStudio()));
       return;
     }
     setState(() => nav = index);
@@ -581,7 +585,12 @@ class _CreatorHubState extends State<CreatorHub> {
               ListTile(
                 leading: const Icon(Icons.design_services_outlined),
                 title: const Text('Design Project'),
-                onTap: () => _setNav(3),
+                onTap: () { Navigator.pop(context); _setNav(3); },
+              ),
+              ListTile(
+                leading: const Icon(Icons.view_in_ar_outlined),
+                title: const Text('3D Project'),
+                onTap: () { Navigator.pop(context); _setNav(4); },
               ),
             ],
           ),
