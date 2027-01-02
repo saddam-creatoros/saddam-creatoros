@@ -239,7 +239,7 @@ function buildProductionProjectArgs(job, output){
     if(delay)f+=\`,adelay=\${delay}|\${delay}\`;if(c.muted)f+=',volume=0';else if(Number(c.volume||1)!==1)f+=\`,volume=\${Math.max(0,Math.min(2,Number(c.volume||1))).toFixed(4)}\`;f+=\`[\${label}]\`;af.push(f);audioLabels.push(label);
   }
   let aout=null;if(audioLabels.length){af.push(audioLabels.map(x=>\`[\${x}]\`).join('')+\`amix=inputs=\${audioLabels.length}:duration=longest:dropout_transition=0,aresample=async=1:first_pts=0[aout]\`);aout='aout';}
-  const filter=[...vf,...af].join(';'),args=['-filter_complex',filter,'-map',\`[\${current}]\`];
+  const filter=[...vf,...af].join(';'),args=[...inputs,'-filter_complex',filter,'-map',\`[\${current}]\`];
   if(aout)args.push('-map',\`[\${aout}]\`);else args.push('-an');
   args.push('-t',D.toFixed(3),'-r',String(FPS),'-c:v','libx264','-preset',quality==='Ultra'?'medium':'veryfast','-crf',String(CRF),'-pix_fmt','yuv420p');
   if(aout)args.push('-c:a','aac','-b:a','192k');args.push('-movflags','+faststart','-map_metadata','-1','-threads','0',output);
