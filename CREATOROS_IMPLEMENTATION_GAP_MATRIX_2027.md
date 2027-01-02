@@ -109,7 +109,7 @@ No feature is considered complete until its UI, engine, persistence, preview and
 
 P0-A: Production processing unification
 
-> Current progress: video AI enhancement, production audio cleaning, authenticated project rendering, and eligible production audio mixdown are connected; clip/track audio automation, master limiting, voice ducking, duration-safe fades and deterministic stereo output now reach the production FFmpeg path. Remaining audio work is runtime output QA and deeper mastering measurement/reporting parity; the production mastering signal order and safety semantics are now hardened. Broader project persistence remains migration work.
+> Current progress: video AI enhancement, production audio cleaning, authenticated project rendering, and eligible production audio mixdown are connected; clip/track audio automation, master limiting, voice ducking, duration-safe fades and deterministic stereo output now reach the production FFmpeg path. A local FFmpeg runtime smoke test now validates the hardened mastering chain across WAV, MP3 and M4A, including stereo 48 kHz output, codec/bitrate expectations, LUFS tolerance and true-peak safety. Production deployment/runtime QA remains environment-specific and should still be exercised on the Render service before release. Deeper mastering measurement/reporting parity and broader project persistence remain migration work.
 P0-B: Global Undo/Redo + command system
 P0-C: Video render/compositor integration — production project route is now connected; motion keyframes and verified blend modes are preserved; remaining work is true cross-clip transition parity, broader feature verification and fallback retirement.
 P0-D: Audio engine integration
