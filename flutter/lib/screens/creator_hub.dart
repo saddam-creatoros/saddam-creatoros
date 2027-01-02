@@ -744,6 +744,22 @@ Widget _hero(bool mobile) {
     _openGuidedCreate('Choose');
   }
 
+  void _openPresetStudio(int navIndex, String preset) {
+    if (navIndex == 1) {
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => VideoStudioV32(creationPreset: preset),
+      ));
+      return;
+    }
+    if (navIndex == 2) {
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => AudioStudioV57(creationPreset: preset),
+      ));
+      return;
+    }
+    _setNav(navIndex);
+  }
+
   void _openGuidedCreate(String kind) {
     final normalized = kind.toLowerCase();
     final List<({String title, String subtitle, IconData icon, int nav})> options;
@@ -842,7 +858,7 @@ Widget _hero(bool mobile) {
                           borderRadius: BorderRadius.circular(16),
                           onTap: () {
                             Navigator.pop(sheetContext);
-                            _setNav(option.nav);
+                            _openPresetStudio(option.nav, option.title);
                           },
                           child: Padding(
                             padding: const EdgeInsets.all(14),
