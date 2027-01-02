@@ -1,0 +1,99 @@
+# CreatorOS — Current Implementation Gap Matrix
+Date: 2027-01-02
+Baseline: main branch, post competitor second-pass audit
+
+## Executive finding
+
+CreatorOS already contains substantial editor foundations in Flutter, but the current production service is not yet a complete unified creative engine. The biggest release blocker is **integration**: several mature-looking Flutter studios still point to legacy local services (for example 8090/8091), while the current production API is 8096 and currently exposes authentication, projects, storage and billing rather than the full render/audio/AI job surface.
+
+Therefore this audit does NOT mark a feature Implemented merely because a UI/model exists.
+
+## Status rules
+
+- IMPLEMENTED: real user action + underlying engine + persistence + preview/output path verified in code.
+- PARTIAL: meaningful UI/model/engine exists, but integration or completeness is missing.
+- MISSING: no real implementation found in the inspected current code.
+- BROKEN/INTEGRATION GAP: code exists but current production path does not connect it.
+- PLATFORM-LIMITED: intentionally dependent on OS/provider capability.
+- PLANNED: documented but no implementation evidence.
+
+## Current matrix
+
+| Area | Status | Evidence / gap |
+|---|---|---|
+| Authentication | IMPLEMENTED | Production API register/login/me with hashed passwords and signed session token. |
+| Owner/admin identity | IMPLEMENTED | Owner email is recognized server-side. |
+| Project CRUD | IMPLEMENTED | Production API has owner-scoped project CRUD and optimistic version check. |
+| Private asset storage | IMPLEMENTED | Presign, completion verification and signed download routes exist. |
+| Billing foundation | IMPLEMENTED | Stripe checkout + webhook handling exists. |
+| Video timeline model | PARTIAL | EditorState has tracks, clips, trim, split, speed, volume, transitions, transforms, keyframes, snapping and ripple. |
+| Video Undo/Redo | PARTIAL | Video EditorState has local 100-step snapshot history, but this is not yet global across all studios/project settings. |
+| Design Undo/Redo | PARTIAL | Design studio has local history, but not a shared cross-studio command/history system. |
+| Global transactional Undo/Redo | MISSING | No unified command bus/history service covering Video + Audio + Design + 3D + settings. |
+| Redo contract | PARTIAL | Local editor redo exists; global transaction contract is not implemented. |
+| Audio studio | PARTIAL | Advanced data model/UI exists, including buses, effects, automation and monitoring fields. |
+| Audio production engine | BROKEN/INTEGRATION GAP | AudioApiV52 points to legacy 8091 service; current production-server.mjs does not expose those audio routes. |
+| Video render engine | BROKEN/INTEGRATION GAP | RenderApi points to legacy 8090 routes; current production-server.mjs does not expose /render, /jobs or /preflight. |
+| FFmpeg production integration | BROKEN/INTEGRATION GAP | FFmpeg is installed in deployment image, but current 8096 production server does not expose the render pipeline. |
+| AI enhancement | MISSING/INTEGRATION GAP | Home exposes enhancement concepts, but current production API has no AI job/enhancement routes. |
+| AI Creative Hub | MISSING | No production AI orchestration surface found in current 8096 server. |
+| Capture/recording | PARTIAL | Audio recording dependency and recorder exist; unified camera/screen/guest capture workflow is not connected to production. |
+| Design canvas | PARTIAL | Strong local canvas model: objects, transforms, gradients, masks/clipping flags, vector points, components, templates and history. |
+| Design vector workflow | PARTIAL | Vector points exist, but full pen/path/node editing and boolean operations are not evidenced as complete. |
+| Photo editing | MISSING/PARTIAL | Basic image placement exists; professional RAW, healing/clone, selections, adjustment layers and advanced photo pipeline are not evidenced. |
+| 3D studio | PARTIAL | 3D foundation exists, but full production renderer/export capability is not verified. |
+| Collaboration | PARTIAL | Collaboration models/services exist in Flutter, but current 8096 production server does not expose the full collaboration API surface. |
+| Asset library | PARTIAL | Upload/list/download foundation exists; global collections, deduplication, where-used, smart search and rights metadata are incomplete. |
+| Templates | PARTIAL | UI/template foundations exist; large production-ready template/content library is not evidenced. |
+| Publishing | MISSING/PARTIAL | Export concepts exist, but direct publishing/connectors, scheduling, platform validation and analytics are not connected in current production API. |
+| Captions/transcription | PARTIAL/MISSING | UI/data references exist in older studio scope, but no current production transcription service was verified. |
+| Semantic media search | MISSING | No current production implementation verified. |
+| Multicam | MISSING | No current production implementation verified. |
+| Proxy/optimized media | MISSING | No current production implementation verified. |
+| Object tracking/masking/rotoscoping | MISSING | No current production implementation verified. |
+| Chroma key | MISSING | No current production implementation verified. |
+| Advanced color/HDR/LUT pipeline | PARTIAL | Basic brightness/contrast/saturation fields exist; professional color pipeline is not complete. |
+| Spectral audio editing | MISSING | Not verified in current implementation. |
+| Professional audio restoration | PARTIAL/MISSING | Basic effects model exists; de-click/de-hum/de-reverb/de-esser and spectral tools are not verified end-to-end. |
+| AI transcription/speaker labels | MISSING/INTEGRATION GAP | No production route verified. |
+| AI script-to-video | MISSING | No production implementation verified. |
+| AI text/image-to-video | MISSING | No production implementation verified. |
+| AI avatar/lip-sync | MISSING | No production implementation verified. |
+| AI batch processing | MISSING | No production job orchestration verified. |
+| Global command palette | MISSING | Not verified in current shell. |
+| Crash recovery/autosave | PARTIAL | Some editor autosave/recovery concepts exist, but no unified durable history/recovery system verified. |
+| Missing-media relink | MISSING | Not verified. |
+| Export preflight | PARTIAL/BROKEN | Flutter render client has preflight call, but current 8096 production server lacks that route. |
+| Error center/retry | PARTIAL | Individual API errors exist; unified job/error center is not verified. |
+
+## Release blockers
+
+1. Unify the production processing architecture under the 8096 service.
+2. Connect video rendering to the production API and FFmpeg job system.
+3. Connect Audio Studio to production audio processing.
+4. Build a global command/history architecture for true cross-studio Undo/Redo.
+5. Connect AI jobs to authenticated storage + project state + progress/cancel/retry.
+6. Replace decorative/simple Home cards for features that are not yet wired.
+7. Make project persistence carry the complete editor state, not only isolated studio state.
+8. Add automated smoke tests for every production route and each studio's import → edit → save → undo → redo → export path.
+
+## Product principle
+
+CreatorOS should not try to win by having the longest feature list. It should win by making the complete creator workflow possible in one place:
+
+**Capture → Organize → Edit → Enhance → Design → Audio → AI → Review → Collaborate → Publish → Reuse**
+
+No feature is considered complete until its UI, engine, persistence, preview and final output agree.
+
+## Next implementation order
+
+P0-A: Production processing unification
+P0-B: Global Undo/Redo + command system
+P0-C: Video render/compositor integration
+P0-D: Audio engine integration
+P0-E: AI job framework and first real enhancement tools
+P0-F: Capture + transcription
+P1-A: Asset/search/library
+P1-B: Publishing/review/collaboration
+P1-C: Advanced design/photo/3D
+P2: advanced AI generation, immersive media, plugins/API and scale architecture
